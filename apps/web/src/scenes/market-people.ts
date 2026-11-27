@@ -24,8 +24,8 @@ const people: PersonSpec[] = [
 ]
 
 export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], obstacles: THREE.Box3[],
-  garments: THREE.MeshStandardMaterial[], dark: THREE.Material, leather: THREE.Material) {
-  const renderer = createPeopleRenderer(dark, leather)
+  garments: THREE.MeshStandardMaterial[], dark: THREE.Material, leather: THREE.Material, portrait: THREE.BufferGeometry) {
+  const renderer = createPeopleRenderer(dark, leather, portrait)
   const labelGeometry = new THREE.BoxGeometry(0.46, 1.73, 0.41)
   const targetMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 

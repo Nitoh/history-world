@@ -1,5 +1,25 @@
 import * as THREE from 'three'
 
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import modelUrl from '../assets/portrait/LeePerrySmith.glb?url'
+import skinUrl from '../assets/portrait/Map-COL.jpg'
+import reliefUrl from '../assets/portrait/Infinite-Level_02_Tangent_SmoothUV.jpg'
+
+export async function loadPortrait() {
+  const gltf = await new GLTFLoader().loadAsync(modelUrl)
+  const bust = gltf.scene.getObjectByName('LeePerrySmith') as THREE.Mesh
+  const geometry = bust.geometry
+  const position = geometry.getAttribute('position')
+  const indices = geometry.getIndex()!
+  const head = []
+  for (let i = 0; i < indices.count; i += 3) {
+    const triangle = [indices.getX(i), indices.getX(i + 1), indices.getX(i + 2)]
+    if (triangle.some(v => position.getY(v) > -1.45)) head.push(...triangle)
+  }
+  geometry.setIndex(head)
+  return geometry
+}
+
 export interface PersonAppearance {
   shade: number
   hood: boolean
@@ -9,10 +29,14 @@ export interface PersonAppearance {
   age?: number
 }
 
-export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Material) {
+export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Material, portrait: THREE.BufferGeometry) {
   const ellipsoid = new THREE.SphereGeometry(1, 22, 15)
-  const eye = new THREE.MeshStandardMaterial({ color: 0xeee0d0, roughness: 0.45 })
-  const pupil = new THREE.MeshStandardMaterial({ color: 0x302721 })
+  const loader = new THREE.TextureLoader()
+  const complexion = loader.load(skinUrl)
+  complexion.flipY = false
+  complexion.colorSpace = THREE.SRGBColorSpace
+  const pores = loader.load(reliefUrl)
+  pores.flipY = false
   const iron = new THREE.MeshStandardMaterial({ color: 0x728084, roughness: 0.54, metalness: 0.53 })
   const trim = new THREE.MeshStandardMaterial({ color: 0x9f815f, roughness: 0.9 })
 
@@ -63,33 +87,14 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
   weave.wrapS = weave.wrapT = THREE.RepeatWrapping
   weave.repeat.set(3, 4)
 
-  function faceGeometry(age: number) {
-    const geometry = new THREE.SphereGeometry(1, 48, 36)
-    const vertices = geometry.getAttribute('position')
-    for (let index = 0; index < vertices.count; index++) {
-      const x = vertices.getX(index)
-      const y = vertices.getY(index)
-      const z = vertices.getZ(index)
-      const front = Math.pow(Math.max(0, z), 3)
-      const nose = Math.exp(-((x / 0.185) ** 2 + ((y - 0.01) / 0.23) ** 2)) * 0.029
-      const cheek = Math.exp(-(((Math.abs(x) - 0.53) / 0.29) ** 2 + ((y + 0.11) / 0.24) ** 2)) * 0.011
-      const eyes = Math.exp(-(((Math.abs(x) - 0.38) / 0.25) ** 2 + ((y - 0.30) / 0.15) ** 2)) * 0.010
-      const jaw = 1 - Math.max(0, -y) * (0.23 - age * 0.09)
-      vertices.setXYZ(index, x * 0.094 * jaw, y * 0.129,
-        z * (z > 0 ? 0.091 : 0.104) + front * (nose + cheek - eyes))
-    }
-    geometry.computeVertexNormals()
-    return geometry
-  }
-
   function personModel(spec: PersonAppearance, wardrobe: THREE.MeshStandardMaterial) {
     const person = new THREE.Group()
     const age = spec.age ?? 0.35
     const cloth = wardrobe.clone()
     cloth.bumpMap = weave
-    cloth.bumpScale = 0.022
+    cloth.bumpScale = 0.0018
     const skin = new THREE.MeshStandardMaterial({ color: spec.shade, roughness: 0.88 })
-    const hair = new THREE.MeshStandardMaterial({ color: spec.hood ? 0x433226 : 0x463329, roughness: 0.93 })
+
 
     const coatGeometry = new THREE.LatheGeometry([
       [0, 0.62], [0.225, 0.62], [0.224, 0.65], [0.195, 0.75],
@@ -126,31 +131,33 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
     shape(person, trim, 0, 0.958, 0.113, 0.033, 0.021, 0.010)
     shape(person, leather, spec.hood ? 0.162 : -0.162, 0.86, 0.03, 0.069, 0.099, 0.044)
     shape(person, skin, 0, 1.436, 0.01, 0.06, 0.083, 0.052)
-    shape(person, hair, 0, 1.587, -0.031, 0.101, 0.129, 0.091)
-    const head = new THREE.Mesh(faceGeometry(age), skin)
-    head.position.set(0, 1.576, 0.008)
+    const face = new THREE.MeshStandardMaterial({map: complexion, normalMap: pores,
+      color: new THREE.Color(0xffffff).lerp(new THREE.Color(spec.shade), 0.18), roughness: 0.76})
+    const head = new THREE.Mesh(portrait, face)
+    head.scale.set(0.049 * (0.95 + age * 0.1), 0.049, 0.049)
+    head.position.set(0.005, 1.54, -0.019)
     head.receiveShadow = true
     person.add(head)
-    const lip = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(spec.shade).multiplyScalar(0.67),
-      roughness: 0.82,
-    })
-    shape(person, lip, 0, 1.535, 0.097, 0.025, 0.004, 0.003)
-    for (const side of [-1, 1]) {
-      shape(person, skin, side * 0.092, 1.58, -0.002, 0.015, 0.023, 0.011)
-      const white = shape(person, eye, side * 0.036, 1.611, 0.093, 0.015, 0.005, 0.006)
-      white.rotation.y = side * 0.16
-      shape(person, pupil, side * 0.036, 1.611, 0.098, 0.005, 0.005, 0.003)
-      const brow = shape(person, hair, side * 0.038, 1.626, 0.092, 0.018, 0.003, 0.004)
-      brow.rotation.z = side * 0.14
+    const headdress = wardrobe.clone()
+    headdress.color.set(spec.hood ? 0xdbcdb6 : spec.shade).multiplyScalar(spec.hood ? 1 : 0.65)
+    headdress.side = THREE.DoubleSide
+    if (spec.hood) {
+      // A linen veil falls from the crown and leaves a shaped opening around the cheeks.
+      const veil = new THREE.PlaneGeometry(1, 1, 36, 16)
+      const v = veil.getAttribute('position')
+      for (let i = 0; i < v.count; i++) {
+        const t = .5-v.getY(i), u = v.getX(i)+.5
+        const a = .90 + u*(2*Math.PI-1.80)
+        const radius = .076 + .045*t + .007*t*Math.cos(13*a)
+        v.setXYZ(i,Math.sin(a)*radius,1.713-t*(.228+.055*Math.sin(a/2)),
+          -.008+Math.cos(a)*radius)
+      }
+      veil.computeVertexNormals()
+      person.add(new THREE.Mesh(veil, headdress))
     }
-    if (!spec.hood && !spec.guard && age > 0.60) {
-      const beard = shape(person, hair, 0, 1.498, 0.077, 0.061, 0.043, 0.028)
-      beard.rotation.x = 0.14
-    }
-    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.122, 24, 16, 0, Math.PI * 2, 0, spec.hood ? 2.0 : 1.52), spec.hood ? trim : cloth)
-    hat.scale.set(1, spec.hood ? 1.25 : 0.77, 0.94)
-    hat.position.set(0, 1.64, spec.hood ? -0.037 : -0.01)
+    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.122, 24, 16, 0, Math.PI * 2, 0, spec.hood ? 1.42 : 1.33), headdress)
+    hat.scale.set(0.85, spec.hood ? 0.72 : 0.77, 0.91)
+    hat.position.set(0, 1.665, -0.016)
     hat.castShadow = true
     if (spec.guard) {
       const helmet = shape(person, iron, 0, 1.689, -0.028, 0.135, 0.138, 0.124)
@@ -166,8 +173,19 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
       hat.geometry.dispose()
     } else person.add(hat)
     if (spec.hood) {
-      const mantle = shape(person, trim, 0, 1.37, -0.055, 0.218, 0.098, 0.139)
-      mantle.rotation.x = 0.14
+      const wrap = new THREE.LatheGeometry([[0.075,1.49],[0.086,1.46],[0.116,1.42],
+        [0.171,1.39],[0.21,1.34],[0.202,1.31]].reverse().map(([x,y]) => new THREE.Vector2(x,y)), 48)
+      const drape = wrap.getAttribute('position')
+      for (let i = 0; i < drape.count; i++) {
+        const angle = Math.atan2(drape.getX(i), drape.getZ(i))
+        const weight = Math.max(0, (1.48 - drape.getY(i)) / 0.17)
+        const fold = 1 + 0.045 * weight * Math.sin(9 * angle)
+        drape.setXYZ(i, drape.getX(i) * fold, drape.getY(i) - weight * 0.07 * Math.cos(angle) ** 4,
+          drape.getZ(i) * 0.78 * fold)
+      }
+      wrap.computeVertexNormals()
+      person.add(new THREE.Mesh(wrap, headdress))
+
     }
 
     const arms: THREE.Group[] = []
@@ -183,7 +201,12 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.043, 0.027, 18), trim)
       cuff.position.set(side * 0.010, -0.175, 0.023)
       elbow.add(cuff)
-      shape(elbow, skin, side * 0.010, -0.22, 0.027, 0.031, 0.049, 0.022)
+      shape(elbow, skin, side * 0.010, -0.211, 0.027, 0.029, 0.038, 0.017)
+      for (let digit = 0; digit < 4; digit++) {
+        shape(elbow, skin, side * (0.01 + (digit - 1.5) * 0.012), -0.25, 0.031,
+          0.0065, 0.021 - Math.abs(digit - 1) * 0.0025, 0.007)
+      }
+      shape(elbow, skin, -side * 0.016, -0.223, 0.044, 0.009, 0.021, 0.009)
       arms.push(arm)
       elbows.push(elbow)
       const leg = limb(person, side * 0.098, 0.77)

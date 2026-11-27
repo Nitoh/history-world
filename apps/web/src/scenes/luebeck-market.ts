@@ -32,7 +32,7 @@ const stations = {
 
 export { stations }
 
-export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () => void) {
+export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () => void, portrait: THREE.BufferGeometry) {
   const solids: THREE.Mesh[] = []
   const obstacles: THREE.Box3[] = []
   const block = new THREE.BoxGeometry()
@@ -65,7 +65,9 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   const garments = [0x4d5148, 0x805149, 0x65644a, 0x9a8067].map(color => surface(color))
 
   const textile = texture(linen, 1, 1, true)
-  for (const fabric of [...canvasCloth, ...garments]) fabric.map = textile
+  for (const fabric of canvasCloth) fabric.map = textile
+  const weave = texture(linen, 4, 6, true)
+  for (const garment of garments) garment.map = weave
   for (const fabric of canvasCloth) fabric.side = THREE.DoubleSide
 
   function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) {
@@ -215,8 +217,34 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   const jug = new THREE.LatheGeometry([[0,0],[0.085,0],[0.13,0.10],[0.12,0.19],[0.067,0.245],
     [0.071,0.29],[0.061,0.29],[0.059,0.25]].map(([r,y]) => new THREE.Vector2(r,y)), 24)
   const handle = new THREE.TorusGeometry(0.064, 0.013, 8, 18)
-  const apple = new THREE.SphereGeometry(0.076, 14, 10)
-  const fruit = [0x8f4431,0x9a853d,0xb7613e].map(surface)
+  const apple = new THREE.LatheGeometry([[0,.044],[.012,.052],[.03,.064],[.05,.061],
+    [.065,.045],[.071,.02],[.069,-.003],[.059,-.031],[.042,-.052],[.024,-.057],[0,-.048]]
+    .reverse().map(([r,y]) => new THREE.Vector2(r,y)), 40)
+  const skin = apple.getAttribute('position')
+  for (let i = 0; i < skin.count; i++) {
+    const a = Math.atan2(skin.getX(i), skin.getZ(i))
+    const lobe = 1 + .042 * Math.cos(5*a) + .024 * Math.sin(2*a)
+    skin.setXYZ(i, skin.getX(i)*lobe, skin.getY(i) + .003*Math.cos(5*a), skin.getZ(i)*lobe)
+  }
+  apple.computeVertexNormals()
+  const peel = document.createElement('canvas')
+  peel.width = 512
+  peel.height = 256
+  const ctx = peel.getContext('2d')!
+  const pigment = ctx.createImageData(512,256)
+  let seed = 928
+  for (let y=0; y<256; y++) for (let x=0; x<512; x++) {
+    seed = (Math.imul(seed,1664525)+1013904223)>>>0
+    const angle = x*Math.PI/256
+    const blush = .5+.25*Math.cos(angle)+.18*Math.sin(9*angle+Math.sin(y/70))+.07*Math.cos(31*angle+y/95)
+    const fleck = seed%83===0 ? 44 : seed%11-5
+    pigment.data.set([128+51*blush+fleck,126-96*blush+fleck,41-22*blush+fleck,255],(y*512+x)*4)
+  }
+  ctx.putImageData(pigment,0,0)
+  const peelMap = new THREE.CanvasTexture(peel)
+  peelMap.colorSpace = THREE.SRGBColorSpace
+  const fruit = [0xffedcc,0xe4db98,0xe2ab8f].map(color => new THREE.MeshStandardMaterial({color,map:peelMap,roughness:.49}))
+  const stem = new THREE.CylinderGeometry(.003,.004,.034,6)
   function stall(x: number, z: number, index: number, station?: keyof typeof stations) {
     box(x, 0.83, z, 2.65, 0.13, 1.12, oak, true, station)
     for (const dx of [-1.25, 1.25]) for (const dz of [-0.63, 0.63]) {
@@ -251,12 +279,24 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
         }
       } else if (!station) {
         for (let row = 0; row < 3; row++) for (let col = 0; col < 2; col++) {
-          mesh(apple, fruit[(item + col + row) % 3], x - 1.15 + item * 0.43 + col * 0.146,
-            0.97, z - 0.18 + row * 0.16 + Math.sin(item * 3) * 0.05)
+          const n = item*6+row*2+col
+          const px = x-1.07+item*.43+col*.145+.067*Math.sin(n*13)
+          const pz = z-.19+row*.169+.057*Math.cos(n*7)
+          const size = .84+.21*(.5+.5*Math.sin(n*3.4))
+          const base = .9+.057*size
+          const body = mesh(apple, fruit[n%3], px, base, pz)
+          body.rotation.set(.14*Math.sin(n), n*2.4, .13*Math.cos(n))
+          body.scale.setScalar(size)
+          mesh(stem,dark,px+.004,base+.06*size,pz).rotation.z = -.23
+
         }
       } else {
         box(x - 0.99 + item * 0.48, 0.96, z + (item % 2) * 0.26, 0.37, 0.11, 0.44, garments[(item + index) % 4])
       }
+    }
+    if (!station && x < 0) {
+      for (const dz of [-.37,.37]) box(x,.954,z+dz,2.59,.105,.035,oak)
+      for (const dx of [-1.27,0,1.27]) box(x+dx,.953,z,.035,.105,.75,oak)
     }
     barrel(x - 1.72, z - 0.52)
   }
@@ -294,7 +334,7 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   }
   for (const [x, z] of [[8.8, 20.1], [9.48, 20.1], [-13.9, 8.5], [13.8, -5.4]]) barrel(x, z)
 
-  const tick = createMarketPeople(scene, solids, obstacles, garments, dark, oak)
+  const tick = createMarketPeople(scene, solids, obstacles, garments, dark, oak, portrait)
 
   return {
     solids, obstacles,

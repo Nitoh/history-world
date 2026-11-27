@@ -171,3 +171,5 @@ bei einem Abstand von mehr als 3,2 Metern oder nach 16 Sekunden.
   Kantenglättung und Schatten. Das AgX-Tonemapping gilt in beiden Welten.
 
 Die Bildtexturen für Teppich, Ledereinbände, Kalkputz und Leinen wurden für das Projekt mit KI erzeugt. Sie dienen der szenischen Ausgestaltung.
+
+Kopfmodell und Texturen: „Infinite, 3D Head Scan“ von Lee Perry-Smith / Infinite-Realities (triplegangers.com), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), übernommen aus den [Three.js-Beispieldateien](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith). Für die Marktszene zugeschnitten, skaliert und eingefärbt.
