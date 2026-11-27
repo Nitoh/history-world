@@ -6,6 +6,7 @@ import woodColor from './textures/wood.webp'
 import woodRelief from './textures/wood-normal.webp'
 import floorColor from './textures/floor.webp'
 import floorRelief from './textures/floor-normal.webp'
+import gallery from './textures/gallery.jpg'
 import bindings from './textures/bindings.jpg'
 import runner from './textures/runner.jpg'
 import limewash from './textures/limewash.jpg'
@@ -342,8 +343,19 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     box(6.58, height - 0.19, z, 2.4, 0.24, tread - 0.01, panel)
     box(6.58, height - 0.035, z + tread / 2 - 0.015, 2.42, 0.065, 0.046, edge)
     box(5.38, height + 0.4, z, 0.045, 0.8, 0.045, iron)
-    box(5.38, height + 0.82, z, 0.11, 0.1, tread + 0.02, edge)
+
   }
+
+  function rod(from: THREE.Vector3,to: THREE.Vector3,radius:number,material:THREE.Material) {
+    const delta=to.clone().sub(from)
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,delta.length(),16),material)
+    mesh.position.copy(from).lerp(to,.5)
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize())
+    mesh.castShadow=true
+    scene.add(mesh)
+  }
+  for(const lift of [.44,.86]) rod(new THREE.Vector3(5.38,lift,8.42+tread/2),
+    new THREE.Vector3(5.38,upper.height+lift,upper.front+tread/2),lift>.5?.065:.027,oak)
 
   for (const side of [-1, 1]) {
     for (const z of [-11, -6, -1]) {
@@ -377,12 +389,33 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     masonry: stone, plaster, timber: oak, stone, tile: panel, recess: panel,
   })
   for (const x of [-2.8, 0, 2.8]) {
-    box(x, 1.44, -14.74, 1.93, 2.88, 0.18, panel, 'solid')
+    box(x, 1.02, -14.74, 1.68, 2.04, 0.18, panel, 'solid')
     architecture.opening(scene, { x, bottom: 0.018, z: -14.61, width: 1.72, height: 2.99, door: true })
-    for (const y of [0.49, 1.91]) architecture.box(scene, edge, x, y, -14.55, 1.65, 0.062, 0.072, 0.016)
-    architecture.box(scene, brass, x + 0.41, 1.19, -14.47, 0.082, 0.105, 0.085, 0.019)
+    for(const dx of [-.39,.39]) for(const y of [.58,1.55]) {
+      architecture.box(scene,panel,x+dx,y,-14.52,.62,.78,.055,.035)
+      architecture.box(scene,oak,x+dx,y,-14.48,.51,.65,.046,.030)
+    }
+    const pull=new THREE.Mesh(new THREE.TorusGeometry(.075,.014,12,32),brass)
+    pull.position.set(x+.43,1.13,-14.40)
+    scene.add(pull)
+
   }
 
+  // Two commissioned-style illustrations on the masonry between the doors and side walls.
+  for(const [index,x] of [-5.38,5.38].entries()) {
+    const image=loadMap(gallery)
+    image.repeat.x=.5
+    image.offset.x=index*.5
+    const picture=new THREE.Mesh(new THREE.PlaneGeometry(1.43,1.43),mat(0xffffff,image))
+    picture.position.set(x,1.83,-14.72)
+    scene.add(picture)
+    for(const side of [-1,1]) {
+      box(x+side*.757,1.83,-14.70,.09,1.61,.12,edge)
+      box(x,1.83+side*.757,-14.70,1.45,.09,.12,edge)
+      box(x+side*.72,1.83,-14.64,.018,1.44,.023,brass)
+      box(x,1.83+side*.72,-14.64,1.46,.018,.023,brass)
+    }
+  }
   const gateId = 'basement-gate'
   const gateZ = basement.front + 0.015
   exhibits[gateId] = new THREE.Vector3(basement.x, 1.14, gateZ)
@@ -434,10 +467,21 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   cellarLight.position.set(basement.x, 0.04, basement.back - 0.28)
   scene.add(cellarLight)
 
+  const wax=mat(0xffe5b8)
+  const candleBody=new THREE.CylinderGeometry(.036,.042,.155,18)
+  const candleFlame=new THREE.LatheGeometry([[0,0],[.018,.017],[.021,.039],[.013,.063],[0,.09]]
+    .map(([r,h])=>new THREE.Vector2(r,h)),16)
+  const cup=new THREE.LatheGeometry([[.022,-.05],[.045,-.03],[.080,-.013],[.087,0],[.081,.009]]
+    .map(([r,h])=>new THREE.Vector2(r,h)),24)
+  function candle(x:number,y:number,z:number) {
+    for(const [geometry,material,dy] of [[cup,brass,0],[candleBody,wax,.08],[candleFlame,flame,.159]] as const) {
+      const part=new THREE.Mesh(geometry,material)
+      part.position.set(x,y+dy,z)
+      scene.add(part)
+    }
+  }
   function lamp(x: number, y: number, z: number, intensity: number) {
-    box(x, y, z, 0.14, 0.24, 0.14, flame)
-    box(x, y - 0.15, z, 0.23, 0.085, 0.23, brass)
-    box(x, y + 0.14, z, 0.22, 0.065, 0.22, brass)
+    candle(x,y-.12,z)
     const light = new THREE.PointLight(0xffb564, intensity, 11, 2)
     light.position.set(x, y, z)
     scene.add(light)
@@ -452,7 +496,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     scene.add(ring)
     for (let n = 0; n < 8; n++) {
       const angle = n * Math.PI / 4
-      box(Math.cos(angle) * 0.86, 5.68 + addedClearance, z + Math.sin(angle) * 0.86, 0.087, 0.2, 0.087, flame)
+      candle(Math.cos(angle)*.86,5.58+addedClearance,z+Math.sin(angle)*.86)
     }
     lamp(0, 5.58 + addedClearance, z, 75)
   }

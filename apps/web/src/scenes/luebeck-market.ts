@@ -274,6 +274,39 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   peelMap.colorSpace = THREE.SRGBColorSpace
   const fruit = [0xffedcc,0xe4db98,0xe2ab8f].map(color => new THREE.MeshStandardMaterial({color,map:peelMap,roughness:.49}))
   const stem = new THREE.CylinderGeometry(.003,.004,.034,6)
+  const fishBody = new THREE.SphereGeometry(1,32,18)
+  const fishVertices = fishBody.getAttribute('position')
+  const colors=[]
+  for(let i=0;i<fishVertices.count;i++) {
+    const u=fishVertices.getX(i), v=fishVertices.getY(i), w=fishVertices.getZ(i)
+    const girth=.72+.28*u
+    fishVertices.setXYZ(i,u*.21,v*.052*girth,w*.090*girth+.012*Math.sin(3*u))
+    const tint=new THREE.Color(0xc6bfa7).lerp(new THREE.Color(0x384d4c),Math.max(0,w)*.9)
+    colors.push(tint.r,tint.g,tint.b)
+  }
+  fishBody.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+  fishBody.computeVertexNormals()
+  const scales=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.28,roughness:.31})
+  const tailOutline=new THREE.Shape([new THREE.Vector2(0,0),new THREE.Vector2(-.107,.073),
+    new THREE.Vector2(-.077,.003),new THREE.Vector2(-.105,-.067)])
+  const tailFin=new THREE.ShapeGeometry(tailOutline)
+  tailFin.rotateX(-Math.PI/2)
+  const fin=surface(0x696b52)
+  fin.side=THREE.DoubleSide
+  const fishEye=new THREE.SphereGeometry(.011,10,8)
+  function layFish(x:number,z:number,n:number) {
+    const catchItem=new THREE.Group()
+    const body=new THREE.Mesh(fishBody,scales)
+    const tail=new THREE.Mesh(tailFin,fin)
+    tail.position.x=-.18
+    const eye=new THREE.Mesh(fishEye,dark)
+    eye.position.set(.133,.03,-.017)
+    catchItem.add(body,tail,eye)
+    catchItem.position.set(x,.944,z)
+    catchItem.rotation.y=Math.sin(n*2.2)*.63+(n%3===0?Math.PI:0)
+    catchItem.scale.setScalar(.75+.28*(.5+.5*Math.cos(n*3.9)))
+    scene.add(catchItem)
+  }
   function stall(x: number, z: number, index: number, station?: keyof typeof stations) {
     box(x, 0.83, z, 2.65, 0.13, 1.12, oak, true, station)
     for (const dx of [-1.25, 1.25]) for (const dz of [-0.63, 0.63]) {
@@ -296,15 +329,15 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     }
     for (let item = 0; item < 5; item++) {
       if (station === 'fish') {
-        const fish = mesh(new THREE.SphereGeometry(1, 12, 8), copper, x - 0.93 + item * 0.44, 0.96, z)
-        fish.scale.set(0.15, 0.041, 0.08)
-        box(x - 1.09 + item * 0.44, 0.94, z, 0.09, 0.04, 0.095, copper).rotation.y = 0.7
+        layFish(x-.98+item*.47,z-.17+.07*Math.sin(item),item)
+        if(item!==2) layFish(x-.87+item*.43,z+.15,item+5)
       } else if (!station && x > 0) {
         for (let row = 0; row < 2; row++) {
           const px = x - 0.94 + item * 0.43 + row * 0.08
           const pz = z - 0.20 + row * 0.40
-          mesh(jug, pottery, px, 0.90, pz)
-          mesh(handle, pottery, px + 0.109, 1.09, pz)
+          const width=.77+.14*((item+row)%4), height=.74+.17*((2*item+row)%4)
+          mesh(jug,pottery,px,.90,pz).scale.set(width,height,width)
+          mesh(handle,pottery,px+.109*width,.90+.19*height,pz).scale.set(width,height,width)
         }
       } else if (!station) {
         for (let row = 0; row < 3; row++) for (let col = 0; col < 2; col++) {
@@ -320,7 +353,26 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
 
         }
       } else {
-        box(x - 0.99 + item * 0.48, 0.96, z + (item % 2) * 0.26, 0.37, 0.11, 0.44, garments[(item + index) % 4])
+        const px=x-.99+item*.48
+        if(item<2) {
+          for(let layer=0;layer<2+item;layer++)
+            box(px,.93+layer*.057,z, .40-layer*.019,.054,.49,garments[(item+layer)%4]).rotation.y=.07*(layer-1)
+        } else {
+          const bolt=mesh(new THREE.CylinderGeometry(.093,.091,.54,32),garments[item%4],px,.99,z)
+          bolt.rotation.x=Math.PI/2
+          mesh(new THREE.CylinderGeometry(.031,.031,.575,20),oak,px,.99,z).rotation.x=Math.PI/2
+          if(item===4) {
+            const swatch=new THREE.PlaneGeometry(.38,.82,12,20)
+            const points=swatch.getAttribute('position')
+            for(let k=0;k<points.count;k++) {
+              const u=points.getX(k), t=.41-points.getY(k)
+              points.setXYZ(k,u,.918-Math.max(0,t-.42)*.91+.012*Math.cos(u*30),
+                .14+Math.min(t,.42)+.035*Math.sin(Math.max(0,t-.42)*9))
+            }
+            swatch.computeVertexNormals()
+            mesh(swatch,garments[2],px,0,z)
+          }
+        }
       }
     }
     if (!station && x < 0) {

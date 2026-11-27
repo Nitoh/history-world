@@ -175,3 +175,5 @@ Die Bildtexturen für Teppich, Ledereinbände, Kalkputz und Leinen wurden für d
 Kopfmodell und Texturen: „Infinite, 3D Head Scan“ von Lee Perry-Smith / Infinite-Realities (triplegangers.com), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), übernommen aus den [Three.js-Beispieldateien](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith). Für die Marktszene zugeschnitten, skaliert und eingefärbt.
 
 Das Markt-Tor interpretiert den romanischen Vorgänger des 1444 errichteten Burgtors. Grundriss, Dach und Standort sind szenische Ergänzungen. Quelle: [Hansestadt Lübeck – Burgtor](https://www.luebeck.de/de/stadtleben/tourismus/luebeck/sehenswuerdigkeiten/stadttore/burgtor).
+
+Die beiden gerahmten Gemälde (Hafenlandschaft und Stillleben) sind eigens erzeugte KI-Illustrationen für die Archivhalle.

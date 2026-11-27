@@ -14,8 +14,18 @@ export async function loadPortrait() {
   const head = []
   for (let i = 0; i < indices.count; i += 3) {
     const triangle = [indices.getX(i), indices.getX(i + 1), indices.getX(i + 2)]
-    if (triangle.some(v => position.getY(v) > -1.45)) head.push(...triangle)
+    if (triangle.some(v => position.getY(v) > -3.3)) head.push(...triangle)
   }
+  // Draw the cropped scan into the collar, keeping its skin and UVs continuous.
+  for (let i=0;i<position.count;i++) {
+    const y=position.getY(i)
+    if (y >= -1.15) continue
+    const radius=Math.hypot(position.getX(i),position.getZ(i))
+    const limit=1.18+.06*Math.min(1,-1.15-y)
+    const scale=Math.min(1,limit/Math.max(.01,radius))
+    position.setXYZ(i,position.getX(i)*scale,y,position.getZ(i)*scale)
+  }
+  geometry.computeVertexNormals()
   geometry.setIndex(head)
   return geometry
 }
@@ -38,9 +48,6 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
   const iron = new THREE.MeshStandardMaterial({ color: 0x728084, roughness: 0.54, metalness: 0.53 })
   const trim = new THREE.MeshStandardMaterial({ color: 0x9f815f, roughness: 0.9 })
 
-  const sclera = new THREE.MeshStandardMaterial({color:0xc6b8a6,roughness:.42})
-  const pupil = new THREE.MeshStandardMaterial({color:0x211b17,roughness:.24})
-  const highlight = new THREE.MeshBasicMaterial({color:0xeee1c9})
   function sleeve(parent: THREE.Group, cloth: THREE.Material, profile: number[][], side: number) {
     const geo = new THREE.LatheGeometry(profile.map(([y,r])=>new THREE.Vector2(r,y)),24)
     const v = geo.getAttribute('position')
@@ -143,7 +150,7 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
     person.add(belt)
     shape(person, trim, 0, 0.958, 0.113, 0.033, 0.021, 0.010)
     shape(person, leather, spec.hood ? 0.162 : -0.162, 0.86, 0.03, 0.069, 0.099, 0.044)
-    shape(person, skin, 0, 1.436, 0.01, 0.06, 0.083, 0.052)
+
     const face = new THREE.MeshStandardMaterial({map: complexion, normalMap: pores,
       color: new THREE.Color(0xffffff).lerp(new THREE.Color(spec.shade), 0.18), roughness: 0.76})
     const head = new THREE.Mesh(portrait, face)
@@ -151,23 +158,31 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
     head.position.set(0.005, 1.54, -0.019)
     head.receiveShadow = true
     person.add(head)
-    // Fit the visible eye opening to the scan surface at each socket.
-    const eyes: THREE.Group[] = []
-    const iris = new THREE.MeshStandardMaterial({color: age > .4 ? 0x544433 : 0x536251, roughness:.37})
-    for (const side of [-1,1]) {
-      const x = side*.63-.07, y=1.54
-      const ray = new THREE.Raycaster(new THREE.Vector3(x,y,5),new THREE.Vector3(0,0,-1))
-      const surface = ray.intersectObject(new THREE.Mesh(portrait,face),false)[0]
-      if (!surface) continue
-      const opening = new THREE.Group()
-      opening.position.set(x,y,surface.point.z+.025)
-      opening.rotation.y = side*.19
-      head.add(opening)
-      shape(opening,sclera,0,0,0,.257,.090,.078)
-      shape(opening,iris,0,0,.064,.086,.087,.025)
-      shape(opening,pupil,0,0,.085,.04,.046,.012)
-      shape(opening,highlight,-.031,.037,.099,.015,.012,.006)
-      eyes.push(opening)
+    // Render the aperture and lid margin directly on the moving scanned skin.
+    const openness = {value:1}
+    const gaze = {value:0}
+    face.onBeforeCompile = shader => {
+      shader.uniforms.openness=openness
+      shader.uniforms.gaze=gaze
+      shader.vertexShader='varying vec3 scanPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n scanPoint = position;')
+      shader.fragmentShader='varying vec3 scanPoint; uniform float openness; uniform float gaze;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
+        #include <map_fragment>
+        if(scanPoint.z>0.9) {
+          float side=sign(scanPoint.x+0.07);
+          vec2 eye=vec2((abs(scanPoint.x+0.07)-0.63)/0.29,(scanPoint.y-1.68)/0.125);
+          eye.y-=eye.x*0.12;
+          float edge=max(0.0,1.0-eye.x*eye.x);
+          float lid=edge*openness-abs(eye.y);
+          float mask=smoothstep(-0.08,0.08,lid)*(1.0-smoothstep(.96,1.03,abs(eye.x)));
+          vec2 irisUV=vec2((eye.x-side*gaze)*2.32,eye.y);
+          float r=length(irisUV);
+          vec3 iris=mix(vec3(.034,.043,.026),vec3(.11,.085,.052),0.5+0.5*cos(atan(irisUV.y,irisUV.x)*25.0));
+          vec3 eyeColor=mix(vec3(.52,.43,.37)*(0.70+0.30*edge),iris,1.0-smoothstep(.82,.95,r));
+          eyeColor=mix(eyeColor,vec3(.012,.009,.008),1.0-smoothstep(.34,.44,r));
+          eyeColor+=vec3(.55)*(1.0-smoothstep(.06,.17,length(irisUV-vec2(-.21,.27))));
+          diffuseColor.rgb=mix(diffuseColor.rgb,eyeColor,mask);
+        }`)
     }
     const headdress = wardrobe.clone()
     headdress.color.set(spec.hood ? 0xdbcdb6 : spec.shade).multiplyScalar(spec.hood ? 1 : 0.65)
@@ -186,10 +201,13 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
       veil.computeVertexNormals()
       person.add(new THREE.Mesh(veil, headdress))
     }
-    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.122, 24, 16, 0, Math.PI * 2, 0, spec.hood ? 1.42 : 1.33), headdress)
-    hat.scale.set(0.85, spec.hood ? 0.72 : 0.77, 0.91)
-    hat.position.set(0, 1.665, -0.016)
-    hat.castShadow = true
+    const hatProfile=[[.077,1.668],[.087,1.663],[.094,1.676],[.092,1.697],
+      [.081,1.719],[.058,1.736],[.024,1.747],[0,1.746]]
+    const hat = new THREE.Mesh(new THREE.LatheGeometry(hatProfile.map(([r,y]) =>
+      new THREE.Vector2(r,y)),48),headdress)
+    hat.scale.z=1.19
+    hat.position.z=-.017
+    hat.castShadow=true
     if (spec.guard) {
       const helmetProfile=[[.158,1.635],[.162,1.644],[.121,1.676],[.108,1.695],
         [.10,1.73],[.078,1.76],[.043,1.78],[0,1.789]]
@@ -261,8 +279,8 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
     function pose(phase: number, stride: number, greeting: boolean) {
       const swing = Math.sin(phase) * stride
       const cycle = THREE.MathUtils.euclideanModulo(phase + age*5, 10.7)
-      const openness = cycle < .36 ? .10+.90*Math.abs(cycle/.18-1) : 1
-      for (const eye of eyes) eye.scale.y=openness
+      openness.value = cycle < .36 ? .10+.90*Math.abs(cycle/.18-1) : 1
+      gaze.value=.082*Math.sin(phase*.38)
       head.rotation.y=.026*Math.sin(phase*.41)
       head.rotation.x=.013*Math.sin(phase*.63)
       coat.scale.z = 0.64 + Math.sin(phase * 0.62) * (1 - stride) * 0.006
