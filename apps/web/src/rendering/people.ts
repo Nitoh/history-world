@@ -33,10 +33,8 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
   const ellipsoid = new THREE.SphereGeometry(1, 22, 15)
   const loader = new THREE.TextureLoader()
   const complexion = loader.load(skinUrl)
-  complexion.flipY = false
   complexion.colorSpace = THREE.SRGBColorSpace
   const pores = loader.load(reliefUrl)
-  pores.flipY = false
   const iron = new THREE.MeshStandardMaterial({ color: 0x728084, roughness: 0.54, metalness: 0.53 })
   const trim = new THREE.MeshStandardMaterial({ color: 0x9f815f, roughness: 0.9 })
 
@@ -180,8 +178,8 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
         const angle = Math.atan2(drape.getX(i), drape.getZ(i))
         const weight = Math.max(0, (1.48 - drape.getY(i)) / 0.17)
         const fold = 1 + 0.045 * weight * Math.sin(9 * angle)
-        drape.setXYZ(i, drape.getX(i) * fold, drape.getY(i) - weight * 0.07 * Math.cos(angle) ** 4,
-          drape.getZ(i) * 0.78 * fold)
+        drape.setXYZ(i, drape.getX(i) * fold * 1.14, drape.getY(i) - weight * 0.07 * Math.cos(angle) ** 4,
+          drape.getZ(i) * 0.85 * fold)
       }
       wrap.computeVertexNormals()
       person.add(new THREE.Mesh(wrap, headdress))
