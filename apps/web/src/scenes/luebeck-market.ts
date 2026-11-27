@@ -16,6 +16,10 @@ const stations = {
   fish: { title: 'Fisch und Salz', text: 'Salz machte Fisch länger haltbar. Lübeck war in den Ostseehandel mit Fisch eingebunden. Die ausgestellten Fässer und Körbe veranschaulichen das, ihre genaue Anordnung ist frei ergänzt.' },
   clothier: { title: 'Tuchhändlerin am Stand', text: 'Ich zeige dir verschieden dichte Gewebe. Händler und Käufer konnten Herkunft und Herkunftssiegel eines Tuchs prüfen. Die Figur und ihre Worte sind für die Szene erfunden.' },
   fishmonger: { title: 'Fischverkäufer am Stand', text: 'Mit Salz hält der Fang länger. Über die Ostsee gelangte unter anderem gesalzener Hering nach Lübeck. Die Figur und ihre Worte sind für die Szene erfunden.' },
+  weaver: { title: 'Kundin am Tuchstand', text: 'Ich nehme den Stoff zwischen die Finger. Für einen Mantel suche ich ein dichteres Gewebe. Frei gestaltete Marktszene.' },
+  cook: { title: 'Käufer am Fischstand', text: 'Ich sehe nach dem Fang, bevor ich weiter zu den anderen Ständen gehe. Frei gestaltete Marktszene.' },
+  potter: { title: 'Verkäufer von Tonware', text: 'Hier stehen Krüge und Schalen zur Auswahl. Figur und Warenangebot sind für diesen Rundgang gestaltet.' },
+  'fruit-seller': { title: 'Obsthändlerin', text: 'Ich lege die Früchte so aus, dass meine Kundschaft sie sehen kann. Die Auslage ist eine szenische Ergänzung.' },
   porter: { title: 'Lastenträger auf dem Markt', text: 'Waren mussten zwischen Schiff, Speicher und Markt bewegt werden. Dieser Lastenträger ist eine erfundene Figur, die diese Arbeit veranschaulicht.' },
   shopper: { title: 'Käuferin aus der Stadt', text: 'Regionale Märkte verbanden Stadt und Umland. Die Käuferin und ihr Weg sind für die Szene erfunden.' },
   journeyman: { title: 'Handwerksgeselle', text: 'Handwerk prägte die mittelalterliche Stadt. Der Geselle und sein Weg dienen der Veranschaulichung.' },
@@ -207,6 +211,12 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.035, 20), oak, x, 0.681, z)
   }
 
+  const pottery = surface(0xa56443)
+  const jug = new THREE.LatheGeometry([[0,0],[0.085,0],[0.13,0.10],[0.12,0.19],[0.067,0.245],
+    [0.071,0.29],[0.061,0.29],[0.059,0.25]].map(([r,y]) => new THREE.Vector2(r,y)), 24)
+  const handle = new THREE.TorusGeometry(0.064, 0.013, 8, 18)
+  const apple = new THREE.SphereGeometry(0.076, 14, 10)
+  const fruit = [0x8f4431,0x9a853d,0xb7613e].map(surface)
   function stall(x: number, z: number, index: number, station?: keyof typeof stations) {
     box(x, 0.83, z, 2.65, 0.13, 1.12, oak, true, station)
     for (const dx of [-1.25, 1.25]) for (const dz of [-0.63, 0.63]) {
@@ -232,6 +242,18 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
         const fish = mesh(new THREE.SphereGeometry(1, 12, 8), copper, x - 0.93 + item * 0.44, 0.96, z)
         fish.scale.set(0.15, 0.041, 0.08)
         box(x - 1.09 + item * 0.44, 0.94, z, 0.09, 0.04, 0.095, copper).rotation.y = 0.7
+      } else if (!station && x > 0) {
+        for (let row = 0; row < 2; row++) {
+          const px = x - 0.94 + item * 0.43 + row * 0.08
+          const pz = z - 0.20 + row * 0.40
+          mesh(jug, pottery, px, 0.90, pz)
+          mesh(handle, pottery, px + 0.109, 1.09, pz)
+        }
+      } else if (!station) {
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 2; col++) {
+          mesh(apple, fruit[(item + col + row) % 3], x - 1.15 + item * 0.43 + col * 0.146,
+            0.97, z - 0.18 + row * 0.16 + Math.sin(item * 3) * 0.05)
+        }
       } else {
         box(x - 0.99 + item * 0.48, 0.96, z + (item % 2) * 0.26, 0.37, 0.11, 0.44, garments[(item + index) % 4])
       }
