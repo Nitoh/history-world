@@ -14,6 +14,8 @@ const target = ref<keyof typeof stations>()
 const focused = computed(() => target.value ? stations[target.value] : undefined)
 const selected = computed(() => seen.value ? stations[seen.value] : undefined)
 let world: ReturnType<typeof createRoom> | undefined
+let closeTimer: number | undefined
+let distanceTimer: number | undefined
 let drag: { id: number; x: number; y: number } | undefined
 const movement = [['KeyW', '↑', 'Vorwärts'], ['KeyA', '←', 'Nach links'],
   ['KeyS', '↓', 'Rückwärts'], ['KeyD', '→', 'Nach rechts']] as const
@@ -22,8 +24,25 @@ function station(id: string | null) {
   return id && Object.hasOwn(stations, id) ? id as keyof typeof stations : undefined
 }
 
-function start() {
+function closeDialogue() {
   seen.value = undefined
+  window.clearTimeout(closeTimer)
+  window.clearInterval(distanceTimer)
+}
+
+function showDialogue(id: string) {
+  closeDialogue()
+  const speaker = station(id)
+  if (!speaker) return
+  seen.value = speaker
+  closeTimer = window.setTimeout(closeDialogue, 16_000)
+  distanceTimer = window.setInterval(() => {
+    if ((world?.targetDistance(speaker) ?? Infinity) > 3.2) closeDialogue()
+  }, 150)
+}
+
+function start() {
+  closeDialogue()
   world?.enter(touch.value)
 }
 
@@ -54,16 +73,16 @@ onMounted(() => {
   if (!host.value) return
   try {
     world = createRoom(host.value, {
-      active(value) { active.value = value },
+      active(value) { active.value = value; if (!value) closeDialogue() },
       target(id) { target.value = station(id) },
-      inspect(id) { seen.value = station(id) },
+      inspect: showDialogue,
       error() { touch.value = true },
     }, buildMarket)
   } catch {
     unavailable.value = true
   }
 })
-onBeforeUnmount(() => world?.dispose())
+onBeforeUnmount(() => { closeDialogue(); world?.dispose() })
 </script>
 
 <template>
@@ -84,7 +103,7 @@ onBeforeUnmount(() => world?.dispose())
     <aside v-if="selected" class="market-station" aria-live="polite">
       <strong>{{ selected.title }}</strong>
       <p>{{ selected.text }}</p>
-      <button v-if="touch" class="room-button" @click="seen = undefined">Schließen</button>
+      <button v-if="touch" class="room-button" @click="closeDialogue">Schließen</button>
     </aside>
     <div v-if="touch && active" class="touch-ui" @contextmenu.prevent @selectstart.prevent>
       <div class="touch-pad" aria-label="Bewegen">
@@ -92,7 +111,7 @@ onBeforeUnmount(() => world?.dispose())
           @pointerdown.prevent="hold($event, key)" @pointerup="world?.setMovement(key, false)"
           @pointercancel="world?.setMovement(key, false)" @lostpointercapture="world?.setMovement(key, false)">{{ icon }}</button>
       </div>
-      <button class="primary touch-inspect" :disabled="!focused" @click="world?.inspect()">{{ target && ['clothier','fishmonger','porter','shopper','journeyman'].includes(target) ? 'Ansprechen' : 'Untersuchen' }}</button>
+      <button class="primary touch-inspect" :disabled="!focused" @click="world?.inspect()">{{ target && ['clothier','fishmonger','porter','shopper','journeyman','gate-guard-left','gate-guard-right'].includes(target) ? 'Ansprechen' : 'Untersuchen' }}</button>
     </div>
   </div>
 </template>

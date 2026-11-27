@@ -139,3 +139,19 @@ und [Stone Floor von Dimitrios Savva](https://polyhaven.com/a/stone_floor)
 unter CC0 verwendet. Farb- und Normaltexturen sind als WebP komprimiert.
 Die modellierten Figuren sind fiktiv. Ihre Bewegungen und Gesprächstexte
 veranschaulichen Rollen auf dem Markt, ohne konkrete Personen zu rekonstruieren.
+
+### Gemeinsames Rendering
+
+Der History World Renderer (`history-renderer.ts`) konfiguriert für jede Szene
+Farbraum, Tonemapping, Kantenglättung, Schatten und das Auflösungsbudget.
+Er verwaltet die Zeichenfläche und die Anpassung an die Fenstergröße.
+Three.js übernimmt die 3D-Darstellung. Architektur, Materialien und Figuren
+bleiben Teil der jeweiligen Schauplatzgestaltung. Außenszenen können den
+gemeinsamen Himmel mit animierten Wolken und einer zur Lichtquelle passenden
+Sonnenscheibe übernehmen. Die Wolkenanimation respektiert reduzierte Bewegung.
+
+Die Spielergrenze des Lübecker Markts bildet die gemauerte Einfriedung.
+Die sichtbaren Torflügel und ihr Kollisionskörper markieren den reservierten
+Übergang zu einer künftigen Szene. Das Tor und seine beiden Wachen sind Teil
+der gestalterischen Rekonstruktion. Hinweise zu Figuren und Objekten schließen
+bei einem Abstand von mehr als 3,2 Metern oder nach 16 Sekunden.

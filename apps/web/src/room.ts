@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js'
 import { buildHall } from './hall'
+import { createHistoryRenderer } from './history-renderer'
 
 interface RoomEvents {
   active: (value: boolean) => void
@@ -9,23 +10,19 @@ interface RoomEvents {
   error: () => void
 }
 
-export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (...args: Parameters<typeof buildHall>) => ReturnType<typeof buildHall> & { tick?: (delta: number, viewer: THREE.Vector3) => void } = buildHall) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true })
+type WorldBuilder = (...args: Parameters<typeof buildHall>) => ReturnType<typeof buildHall> & {
+  tick?: (delta: number, viewer: THREE.Vector3) => void
+}
+
+export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: WorldBuilder = buildHall) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(65, 1, 0.05, 65)
   camera.position.set(0, 1.64, 12.6)
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.2
-  const canvas = renderer.domElement
-  canvas.setAttribute('aria-hidden', 'true')
-  host.append(canvas)
+  const renderer = createHistoryRenderer(host, scene, camera)
+  const { canvas, draw: render } = renderer
   const controls = new PointerLockControls(camera, canvas)
-  let disposed = false
-  const render = () => { if (!disposed) renderer.render(scene, camera) }
   const { solids, obstacles, surfaces, exhibits, displayBook, tick } =
-    buildWorld(scene, renderer.capabilities.getMaxAnisotropy(), render)
+    buildWorld(scene, renderer.anisotropy, render)
   scene.updateMatrixWorld(true)
   const eyeHeight = 1.64
   let ground = 0
@@ -34,19 +31,6 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
   let currentPage = 0
   let walkPose: { position: THREE.Vector3; rotation: THREE.Quaternion } | undefined
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-
-  const observer = new ResizeObserver(() => {
-    const width = Math.max(host.clientWidth, 1)
-    const height = Math.max(host.clientHeight, 1)
-    // Retain native Retina resolution while limiting large canvases on high-DPI screens.
-    const ratio = Math.min(window.devicePixelRatio, 3, Math.sqrt(7_500_000 / (width * height)))
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(width, height)
-    camera.aspect = width / height
-    camera.updateProjectionMatrix()
-    renderer.render(scene, camera)
-  })
-  observer.observe(host)
 
   const keys = new Set<string>()
   const movementKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']
@@ -127,7 +111,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
       const smooth = t * t * (3 - 2 * t)
       camera.position.lerpVectors(from, position, smooth)
       camera.quaternion.slerpQuaternions(angle, rotation, smooth)
-      renderer.render(scene, camera)
+      render()
       if (t < 1) focusFrame = requestAnimationFrame(update)
       else complete?.()
     }
@@ -168,7 +152,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
     ray.setFromCamera(center, camera)
     const hit = ray.intersectObjects(rayObjects, false)[0]
     updateTarget(hit?.object.userData.exhibitId ?? null)
-    renderer.render(scene, camera)
+    render()
   }
 
   function start() {
@@ -177,7 +161,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
     started = true
     lastFrame = performance.now()
     events.active(true)
-    renderer.setAnimationLoop(frame)
+    renderer.loop(frame)
   }
 
   function stop() {
@@ -185,7 +169,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
     touchMode = false
     clearKeys()
     updateTarget(null)
-    renderer.setAnimationLoop(null)
+    renderer.loop(null)
     events.active(false)
   }
 
@@ -214,7 +198,17 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
   }
   canvas.addEventListener('click', mouseInspect)
 
+  const targetBounds = new THREE.Box3()
   return {
+    targetDistance(id: string) {
+      let distance = Infinity
+      for (const mesh of rayObjects) {
+        if (mesh.userData.exhibitId !== id) continue
+        targetBounds.setFromObject(mesh)
+        distance = Math.min(distance, targetBounds.distanceToPoint(camera.position))
+      }
+      return distance
+    },
     holdView() {
       inspecting = true
       clearKeys()
@@ -251,7 +245,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
       currentPage = page
       if (page === previous) return
       displayBook(page > 0)
-      renderer.render(scene, camera)
+      render()
       if (page < 2 && previous < 2 || page === 0 || reducedMotion.matches) return
       const start = performance.now()
       const direction = page > previous ? 1 : -1
@@ -259,7 +253,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
         const t = Math.min(1, (now - start) / 360)
         const angle = (direction > 0 ? t : 1 - t) * Math.PI
         displayBook(true, t === 1 ? undefined : angle)
-        renderer.render(scene, camera)
+        render()
         if (t < 1) pageFrame = requestAnimationFrame(turn)
       }
       turn(start)
@@ -296,13 +290,11 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
       if (document.pointerLockElement === canvas) controls.unlock()
     },
     dispose() {
-      disposed = true
       if (document.pointerLockElement === canvas) controls.unlock()
       controls.dispose()
-      renderer.setAnimationLoop(null)
+      renderer.loop(null)
       cancelAnimationFrame(focusFrame)
       cancelAnimationFrame(pageFrame)
-      observer.disconnect()
       window.removeEventListener('keydown', keyDown)
       window.removeEventListener('keyup', keyUp)
       window.removeEventListener('blur', clearKeys)
@@ -331,7 +323,6 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (.
         if (object instanceof THREE.SpotLight || object instanceof THREE.DirectionalLight) object.shadow.dispose()
       })
       renderer.dispose()
-      canvas.remove()
     },
   }
 }

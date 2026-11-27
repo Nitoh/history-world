@@ -6,6 +6,7 @@ import pavingNormal from '../textures/market-paving-nor_gl.webp'
 import timberColor from '../textures/wood.webp'
 import timberNormal from '../textures/wood-normal.webp'
 import { createMarketPeople } from './market-people'
+import { addMorningSky } from '../history-renderer'
 
 const stations = {
   cloth: { title: 'Tuch und Gewandhaus', text: 'Tuchplomben aus Lübecker Grabungen belegen den Handel mit Stoffen. Das Gewandhaus der Gewandschneider stand am Markt und wurde Teil des Rathauses.' },
@@ -15,6 +16,10 @@ const stations = {
   porter: { title: 'Lastenträger auf dem Markt', text: 'Waren mussten zwischen Schiff, Speicher und Markt bewegt werden. Dieser Lastenträger ist eine erfundene Figur, die diese Arbeit veranschaulicht.' },
   shopper: { title: 'Käuferin aus der Stadt', text: 'Regionale Märkte verbanden Stadt und Umland. Die Käuferin und ihr Weg sind für die Szene erfunden.' },
   journeyman: { title: 'Handwerksgeselle', text: 'Handwerk prägte die mittelalterliche Stadt. Der Geselle und sein Weg dienen der Veranschaulichung.' },
+  'town-gate': { title: 'Bewachtes Stadttor', text: 'Der Durchgang ist geschlossen. Später führt dieses Tor zu weiteren Schauplätzen. Das Tor und seine Besatzung sind für die Rekonstruktion gestaltet.' },
+  'gate-guard-left': { title: 'Ritter an der Torwache', text: 'Halt. Der Durchgang bleibt geschlossen. Auf dem Markt kannst du dich frei umsehen.' },
+  'gate-guard-right': { title: 'Ritter an der Torwache', text: 'Jenseits des Tores liegt ein künftiger Schauplatz. Heute endet dein Rundgang auf dieser Seite der Mauer.' },
+  well: { title: 'Brunnen am Platz', text: 'Ein Brunnen veranschaulicht, wie Anwohner und Gewerbe Wasser schöpfen konnten. Seine genaue Lage ist eine freie Ergänzung dieser Szene.' },
   council: { title: 'Rathaus und St. Marien', text: 'Markt, Rathaus und St. Marien bildeten ein räumlich enges Zentrum von Handel, städtischer Herrschaft und Religion. Die Fassaden und Sichtachsen sind für diese Szene vereinfacht.' },
 } as const
 
@@ -45,7 +50,7 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   const oak = material(0xc7a488, timberColor, timberNormal, 1, 1, 0.47)
   const plaster = surface(0xcbbc92)
   const dark = surface(0x392c21)
-  const roof = surface(0x703e34)
+  const roof = material(0x945347, brickColor, brickNormal, 2.0, 2.2, 0.46)
   const copper = surface(0x436058)
   const stone = surface(0xb3a58e)
   const canvasCloth = [0x9b6549, 0xc0a77e, 0x677468].map(color => surface(color))
@@ -75,19 +80,21 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
 
   scene.background = new THREE.Color(0xc4d4dc)
   scene.fog = new THREE.Fog(0xc4d4dc, 32, 65)
-  box(0, -0.12, 1, 38, 0.24, 46, cobble)
+  box(0, -0.12, 6, 43, 0.24, 51, cobble)
   scene.add(new THREE.HemisphereLight(0xe7eff9, 0x978c7c, 1.55))
   const sun = new THREE.DirectionalLight(0xffe5bc, 2.32)
-  sun.position.set(-18, 22, 13)
+  sun.position.set(-21, 22, 20)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.camera.left = sun.shadow.camera.bottom = -23
-  sun.shadow.camera.right = sun.shadow.camera.top = 23
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -33
+  sun.shadow.camera.right = sun.shadow.camera.top = 33
   sun.shadow.camera.far = 75
   sun.shadow.normalBias = 0.018
   sun.shadow.autoUpdate = false
   sun.shadow.needsUpdate = true
   scene.add(sun)
+  const updateSky = addMorningSky(scene, sun.position)
+  updateSky(0, new THREE.Vector3(0, 1.64, 12.6))
 
   function house(x: number, z: number, width: number, height: number, timber = false) {
     const half = width / 2
@@ -106,10 +113,22 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
       }
     }
     box(x, 0.98, z + 0.08, 0.83, 1.96, 0.10, dark)
+    box(x, 1.01, z + 0.15, 0.72, 1.94, 0.10, oak)
+    for (const dx of [-0.43, 0.43]) box(x + dx, 1.02, z + 0.17, 0.13, 2.08, 0.16, timber ? oak : stone)
+    box(x, 2.06, z + 0.16, 1, 0.15, 0.17, timber ? oak : stone)
+    box(x, height * 0.53, z + 0.13, width, 0.09, 0.15, oak)
+    box(x, height - 0.06, z + 0.15, width + 0.16, 0.13, 0.25, timber ? oak : stone)
+    box(x - half * 0.55, height + 0.92, z - 2.45, 0.4, 2.28, 0.53, brick)
+    box(x - half * 0.55, height + 2.10, z - 2.45, 0.5, 0.12, 0.65, stone)
+    box(x, height + 0.64, z + 0.085, 0.34, 0.47, 0.11, dark)
     for (const dx of [-half * 0.5, half * 0.5]) {
       box(x + dx, height * 0.72, z + 0.09, 0.57, 0.78, 0.10, dark)
       box(x + dx, height * 0.72, z + 0.15, 0.035, 0.78, 0.03, oak)
       box(x + dx, height * 0.72, z + 0.15, 0.56, 0.045, 0.03, oak)
+      box(x + dx, height * 0.72 - 0.42, z + 0.18, 0.73, 0.11, 0.19, stone)
+      for (const wing of [-1, 1]) {
+        box(x + dx + wing * 0.39, height * 0.72, z + 0.15, 0.19, 0.74, 0.045, oak).rotation.y = -wing * 0.18
+      }
     }
   }
 
@@ -117,11 +136,18 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     house(x, -12 + (index % 2) * 0.38, 3.15, 4.8 + (index % 3) * 0.62, index % 2 === 0)
   }
   for (const side of [-1, 1]) {
-    for (let z = -6; z <= 14; z += 4) {
-      box(side * 15, 2.9, z, 3.65, 5.8, 3.72, brick, true)
-      const gable = section([[-1.86, 0], [1.86, 0], [0, 1.75]], 3.65, roof, side * 15 - 1.825, 5.8, z)
-      gable.rotation.y = Math.PI / 2
-      for (const dz of [-0.92, 0.72]) box(side * 13.12, 3.68, z + dz, 0.12, 0.99, 0.65, dark)
+    for (let z = -11; z <= 24; z += 4.9) {
+      const previous = scene.children.length
+      house(0, 0, 4.3, 5.2 + (Math.round(z) % 3 + 2) * 0.24, z < 0 || z > 12)
+      const frontage = new THREE.Group()
+      scene.add(frontage)
+      const pieces = scene.children.slice(previous, -1)
+      for (const part of pieces) frontage.add(part)
+      frontage.position.set(side * 16.8, 0, z)
+      frontage.rotation.y = -side * Math.PI / 2
+      frontage.updateMatrixWorld(true)
+      // Refresh the facade collision box after corner alignment.
+      obstacles.at(-1)!.setFromObject(pieces[0])
     }
   }
 
@@ -140,29 +166,64 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     box(x, 5.29, -8.93, 1.1, 1.17, 0.28, brick)
   }
 
-  for (const [index, x] of [-14, -10.2, -6.38, 6.38, 10.2, 14].entries()) {
-    house(x, 22.4 + (index % 2) * 0.12, 3.8, 5.25 + (index % 3) * 0.54, index % 2 === 1)
+  // Masonry closes the perimeter behind the rows of houses.
+  for (const x of [-19.1, 19.1]) {
+    box(x, 3.10, 5.5, 1.55, 6.2, 46, brick, true)
+    box(x, 6.21, 5.5, 1.72, 0.23, 46, stone)
+    for (let z = -16; z < 28; z += 3.2) box(x, 6.62, z, 1.47, 0.64, 1.63, brick)
   }
-  // The rear lane has a visible town gate; its closed leaves are the boundary.
-  box(0, 3.50, 20.7, 9.08, 1.72, 2.1, brick)
-  for (const x of [-3.56, 3.56]) {
-    box(x, 2.53, 20.7, 2.01, 5.06, 2.45, brick, true)
-    box(x, 5.25, 20.7, 2.34, 0.42, 2.68, stone)
-  }
+  box(0, 2.96, -16.85, 38.4, 5.9, 1.1, brick, true)
+  box(0, 5.94, -16.85, 38.55, 0.22, 1.28, stone)
+  const gateZ = 27
   for (const side of [-1, 1]) {
-    box(side * 1.37, 1.50, 20.24, 2.75, 3.0, 0.32, oak, true)
-    for (const y of [0.57, 1.63, 2.66]) box(side * 1.37, y, 20.016, 2.74, 0.14, 0.08, dark)
-    for (const offset of [-0.88, -0.43, 0.02, 0.47, 0.92]) box(side * 1.37 + offset, 1.51, 20.031, 0.025, 2.95, 0.025, dark)
+    box(side * 12.3, 3.15, gateZ, 13.6, 6.3, 1.74, brick, true)
+    box(side * 12.3, 6.34, gateZ, 13.8, 0.25, 1.9, stone)
+    for (let x = 7.4; x < 19; x += 2.2) box(side * x, 6.83, gateZ, 1.14, 0.79, 1.62, brick)
+    const towerX = side * 4.49
+    mesh(new THREE.CylinderGeometry(1.82, 1.97, 8.5, 24), brick, towerX, 4.25, gateZ - 0.12)
+    obstacles.push(new THREE.Box3(new THREE.Vector3(towerX - 1.78, 0, gateZ - 1.95),
+      new THREE.Vector3(towerX + 1.78, 8.5, gateZ + 1.82)))
+    mesh(new THREE.CylinderGeometry(2.02, 1.91, 0.3, 24), stone, towerX, 8.45, gateZ - 0.12)
+    mesh(new THREE.ConeGeometry(2.11, 3.45, 24), roof, towerX, 10.24, gateZ - 0.12)
+    box(towerX, 6.51, gateZ - 1.94, 0.21, 0.85, 0.075, dark)
+    box(towerX, 3.65, gateZ - 1.97, 0.18, 0.71, 0.075, dark)
   }
-  for (let i = -4; i <= 4; i++) {
-    const x = i * 3.8
-    house(x, -17.1 - (Math.abs(i) % 2) * 2.6, 3.6, 5.1 + Math.abs(i % 3), i % 2 === 0)
-  }
-  // Short returns close sightlines down the outermost alleys.
-  for (const side of [-1, 1]) {
-    for (const z of [-15, 18.05]) box(side * 15, 2.55, z, 3.68, 5.1, 4.7, brick, true)
-  }
-  box(0, 2.65, -15.2, 27, 5.3, 0.8, brick, true)
+  const innerGate = 2.84
+  const spring = 3.25
+  const gateShape = new THREE.Shape()
+  gateShape.moveTo(-innerGate, 0)
+  gateShape.lineTo(innerGate, 0)
+  gateShape.lineTo(innerGate, spring)
+  gateShape.quadraticCurveTo(innerGate, 4.6, 0, 5.19)
+  gateShape.quadraticCurveTo(-innerGate, 4.6, -innerGate, spring)
+  gateShape.closePath()
+  mesh(new THREE.ExtrudeGeometry(gateShape, { depth: 0.25, bevelEnabled: false }), oak, 0, 0, gateZ - 0.42)
+  // The threshold stays closed until a destination is connected.
+  const gateCollision = new THREE.Mesh(block, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))
+  gateCollision.position.set(0, 1.59, gateZ - 0.46)
+  gateCollision.scale.set(innerGate * 2, 3.18, 0.22)
+  gateCollision.userData.exhibitId = 'town-gate'
+  scene.add(gateCollision)
+  obstacles.push(new THREE.Box3().setFromObject(gateCollision))
+  solids.push(gateCollision)
+  const archMask = new THREE.Shape()
+  archMask.moveTo(-3.02, 0)
+  archMask.lineTo(-3.02, 3.25)
+  archMask.quadraticCurveTo(-3.02, 4.86, 0, 5.47)
+  archMask.quadraticCurveTo(3.02, 4.86, 3.02, 3.25)
+  archMask.lineTo(3.02, 0)
+  archMask.lineTo(2.74, 0)
+  archMask.lineTo(2.74, 3.25)
+  archMask.quadraticCurveTo(2.74, 4.51, 0, 5.08)
+  archMask.quadraticCurveTo(-2.74, 4.51, -2.74, 3.25)
+  archMask.lineTo(-2.74, 0)
+  archMask.closePath()
+  mesh(new THREE.ExtrudeGeometry(archMask, { depth: 0.34, bevelEnabled: false }), stone, 0, 0, gateZ - 0.74)
+  box(0, 5.94, gateZ, 5.8, 1.0, 1.82, brick)
+  box(0, 6.46, gateZ, 6.0, 0.18, 2.03, stone)
+  for (const x of [-2.3, 0, 2.3]) box(x, 6.88, gateZ, 0.88, 0.72, 1.76, brick)
+  for (const y of [0.50, 1.57, 2.62]) box(0, y, gateZ - 0.53, 5.68, 0.14, 0.09, dark)
+  for (let index = -7; index <= 7; index++) box(index * 0.37, 1.58, gateZ - 0.56, 0.072, 3.16, 0.085, dark)
 
   const caskGeometry = new THREE.LatheGeometry([
     [0.27, 0], [0.31, 0.055], [0.35, 0.31], [0.35, 0.44], [0.28, 0.70],
@@ -201,13 +262,40 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   barrel(8, 5.35)
   barrel(8.65, 5.45)
 
+  // The wider gate approach doubles as a yard with a well and handcart.
+  const wellX = -6.8
+  const wellZ = 16.5
+  const ring = new THREE.LatheGeometry([
+    [0.93, 0], [1.04, 0.11], [1.04, 0.70], [1.10, 0.76], [1.10, 0.88], [0.8, 0.88], [0.8, 0.17],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height)), 30)
+  mesh(ring, brick, wellX, 0, wellZ)
+  box(wellX, 0.42, wellZ, 1.62, 0.82, 1.62, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), true, 'well')
+  for (const dx of [-0.94, 0.94]) box(wellX + dx, 1.13, wellZ, 0.13, 2.26, 0.13, oak)
+  box(wellX, 2.16, wellZ, 2.2, 0.17, 0.18, oak)
+  box(wellX, 1.75, wellZ, 1.72, 0.14, 0.14, oak)
+  box(wellX, 1.29, wellZ, 0.016, 0.88, 0.016, dark)
+  mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.24, 14, 1, true), oak, wellX, 0.93, wellZ)
+  const cartX = 8.5
+  const cartZ = 17.3
+  box(cartX, 0.65, cartZ, 1.48, 0.18, 2.5, oak, true)
+  for (const dx of [-0.72, 0.72]) {
+    box(cartX + dx, 0.90, cartZ, 0.08, 0.46, 2.5, oak)
+    const wheel = mesh(new THREE.TorusGeometry(0.53, 0.065, 10, 28), oak, cartX + dx * 1.22, 0.59, cartZ)
+    wheel.rotation.y = Math.PI / 2
+    for (let index = 0; index < 4; index++) {
+      box(cartX + dx * 1.22, 0.59, cartZ, 0.065, 1.0, 0.055, oak).rotation.x = index * Math.PI / 4
+    }
+    box(cartX + dx * 0.85, 0.59, cartZ + 1.92, 0.093, 0.12, 1.45, oak).rotation.x = -0.16
+  }
+  for (const [x, z] of [[8.8, 20.1], [9.48, 20.1], [-13.9, 8.5], [13.8, -5.4]]) barrel(x, z)
+
   const tick = createMarketPeople(scene, solids, obstacles, garments, dark, oak)
 
   return {
     solids, obstacles,
-    surfaces: [{ x: 0, z: 0, width: 27.4, depth: 42.4, height: 0 }],
+    surfaces: [{ x: 0, z: 5.5, width: 38.9, depth: 47.2, height: 0 }],
     exhibits: {} as Record<string, THREE.Vector3>,
     displayBook() {},
-    tick,
+    tick(delta: number, viewer: THREE.Vector3) { updateSky(delta, viewer); tick(delta, viewer) },
   }
 }

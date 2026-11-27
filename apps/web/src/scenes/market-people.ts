@@ -7,9 +7,12 @@ interface PersonSpec {
   route: [number, number][]
   hood: boolean
   heading?: number
+  guard?: boolean
 }
 
 const people: PersonSpec[] = [
+  { id: 'gate-guard-left', shade: 0xb89276, clothes: 2, route: [[-3.25, 23.20]], hood: false, guard: true, heading: Math.PI },
+  { id: 'gate-guard-right', shade: 0xc59778, clothes: 0, route: [[3.25, 23.20]], hood: false, guard: true, heading: Math.PI },
   { id: 'clothier', shade: 0xc49777, clothes: 3, route: [[-4.8, 4.64]], hood: true, heading: 0.12 },
   { id: 'fishmonger', shade: 0xb9896e, clothes: 0, route: [[5.05, 4.38]], hood: false, heading: -0.15 },
   { id: 'porter', shade: 0xa27658, clothes: 2, route: [[-2.6, -6], [1.85, -5.6], [2.46, 3.75], [1.18, 8.4], [-2.7, 8.15], [-2.75, 1.25]], hood: false },
@@ -22,6 +25,7 @@ export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], ob
   const ellipsoid = new THREE.SphereGeometry(1, 22, 15)
   const eye = new THREE.MeshStandardMaterial({ color: 0xeee0d0, roughness: 0.45 })
   const pupil = new THREE.MeshStandardMaterial({ color: 0x302721 })
+  const iron = new THREE.MeshStandardMaterial({ color: 0x728084, roughness: 0.54, metalness: 0.53 })
   const trim = new THREE.MeshStandardMaterial({ color: 0x9f815f, roughness: 0.9 })
   const labelGeometry = new THREE.BoxGeometry(0.46, 1.73, 0.41)
   const targetMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
@@ -95,7 +99,19 @@ export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], ob
     hat.scale.set(1, spec.hood ? 1.25 : 0.77, 0.94)
     hat.position.set(0, 1.64, spec.hood ? -0.037 : -0.01)
     hat.castShadow = true
-    person.add(hat)
+    if (spec.guard) {
+      const helmet = shape(person, iron, 0, 1.689, -0.028, 0.135, 0.138, 0.124)
+      helmet.rotation.x = -0.17
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.013, 10, 28), iron)
+      rim.rotation.x = Math.PI / 2
+      rim.position.set(0, 1.666, -0.006)
+      person.add(rim)
+      shape(person, iron, 0, 1.19, 0.065, 0.177, 0.20, 0.075)
+      const shield = shape(person, leather, -0.245, 0.93, 0.145, 0.168, 0.275, 0.055)
+      shield.rotation.z = -0.15
+      shape(person, iron, -0.245, 0.96, 0.20, 0.047, 0.045, 0.025)
+      hat.geometry.dispose()
+    } else person.add(hat)
     if (spec.hood) {
       const mantle = shape(person, trim, 0, 1.37, -0.055, 0.218, 0.098, 0.139)
       mantle.rotation.x = 0.14
@@ -169,7 +185,7 @@ export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], ob
       for (const [index, leg] of actor.legs.entries()) leg.rotation.x = (index ? -1 : 1) * swing * 0.51
       for (const [index, arm] of actor.arms.entries()) {
         arm.rotation.x = (index ? 1 : -1) * swing * 0.39 - 0.07
-        if (permanentStand && isClose && index === 1) arm.rotation.x -= 0.23 + Math.sin(actor.phase) * 0.10
+        if (permanentStand && !actor.spec.guard && isClose && index === 1) arm.rotation.x -= 0.23 + Math.sin(actor.phase) * 0.10
       }
     }
   }
