@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import limewash from '../textures/limewash.jpg'
+import linen from '../textures/linen.jpg'
 import brickColor from '../textures/market-brick-diff.webp'
 import brickNormal from '../textures/market-brick-nor_gl.webp'
 import pavingColor from '../textures/market-paving-diff.webp'
@@ -49,13 +51,18 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   const brick = material(0xdcc1a9, brickColor, brickNormal, 2, 3, 0.74)
   const cobble = material(0xc6b7a2, pavingColor, pavingNormal, 19, 21, 0.8)
   const oak = material(0xc7a488, timberColor, timberNormal, 1, 1, 0.47)
-  const plaster = surface(0xcbbc92)
+  const plaster = surface(0xf1e5ce)
+  plaster.map = texture(limewash, 1.4, 1.6, true)
   const dark = surface(0x392c21)
   const roof = material(0x945347, brickColor, brickNormal, 2.0, 2.2, 0.46)
   const copper = surface(0x436058)
   const stone = surface(0xb3a58e)
   const canvasCloth = [0x9b6549, 0xc0a77e, 0x677468].map(color => surface(color))
   const garments = [0x4d5148, 0x805149, 0x65644a, 0x9a8067].map(color => surface(color))
+
+  const textile = texture(linen, 1, 1, true)
+  for (const fabric of [...canvasCloth, ...garments]) fabric.map = textile
+  for (const fabric of canvasCloth) fabric.side = THREE.DoubleSide
 
   function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) {
     const object = new THREE.Mesh(geometry, material)
@@ -206,9 +213,19 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
       box(x + dx, 1.10, z + dz, 0.095, 2.2 + (dz < 0 ? 0.26 : 0), 0.095, oak)
     }
     for (let strip = 0; strip < 7; strip++) {
-      const canopy = box(x - 1.29 + strip * 0.43, 2.41, z, 0.44, 0.035, 1.60, canvasCloth[(strip + index) % 3])
-      canopy.rotation.x = 0.22
-      box(x - 1.29 + strip * 0.43, 2.17, z + 0.77, 0.44, 0.16, 0.033, canvasCloth[(strip + index) % 3])
+      const fabric = canvasCloth[(index + (strip % 2)) % 3]
+      const cloth = new THREE.PlaneGeometry(0.43, 1.78, 5, 14)
+      const vertices = cloth.getAttribute('position')
+      for (let v = 0; v < vertices.count; v++) {
+        const across = vertices.getX(v)
+        const along = 0.5 - vertices.getY(v) / 1.78
+        const sag = 0.16 * Math.sin(Math.PI * along)
+        const fringe = Math.max(0, along - 0.90) * (1.5 + 0.32 * Math.cos(across * 15))
+        vertices.setXYZ(v, across, 0.18 - along * 0.34 - sag - fringe,
+          -0.81 + Math.min(along, 0.90) * 1.80)
+      }
+      cloth.computeVertexNormals()
+      mesh(cloth, fabric, x - 1.29 + strip * 0.43, 2.40, z)
     }
     for (let item = 0; item < 5; item++) {
       if (station === 'fish') {

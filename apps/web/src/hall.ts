@@ -5,6 +5,9 @@ import woodColor from './textures/wood.webp'
 import woodRelief from './textures/wood-normal.webp'
 import floorColor from './textures/floor.webp'
 import floorRelief from './textures/floor-normal.webp'
+import bindings from './textures/bindings.jpg'
+import runner from './textures/runner.jpg'
+import limewash from './textures/limewash.jpg'
 import globeColor from './textures/globe.webp'
 
 interface Surface {
@@ -76,50 +79,10 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   const floorboards = mat(0xd0b4a0, loadMap(floorColor, true, 6, 11))
   floorboards.normalMap = loadMap(floorRelief, false, 6, 11)
   floorboards.normalScale.setScalar(0.5)
-  // Print the cartographic plate onto mottled paper before wrapping the sphere.
-  const mapOfGlobe = new THREE.CanvasTexture(document.createElement('canvas'))
-  new THREE.ImageLoader().load(globeColor, image => {
-    const sheet = document.createElement('canvas')
-    sheet.width = image.width
-    sheet.height = image.height
-    const ctx = sheet.getContext('2d')!
-    ctx.drawImage(image, 0, 0)
-    const plate = ctx.getImageData(0, 0, sheet.width, sheet.height)
-    let state = 371
-    for (let y = 0; y < sheet.height; y++) {
-      for (let x = 0; x < sheet.width; x++) {
-        state = (Math.imul(1664525, state) + 1013904223) >>> 0
-        const grain = (state / 4294967296 - 0.5) * 19
-        const fibre = Math.sin(x * 0.013 + Math.sin(y * 0.021)) * Math.cos(y * 0.032) * 6
-        const offset = (y * sheet.width + x) * 4
-        for (let c = 0; c < 3; c++) plate.data[offset + c] += grain + fibre
-      }
-    }
-    ctx.putImageData(plate, 0, 0)
-    ctx.strokeStyle = 'rgba(72,47,25,0.38)'
-    ctx.lineWidth = Math.max(1, sheet.width / 2300)
-    ctx.beginPath()
-    for (let n = 1; n < 24; n++) {
-      const x = sheet.width * n / 24
-      ctx.moveTo(x, 0)
-      ctx.lineTo(x, sheet.height)
-    }
-    for (let n = 1; n < 12; n++) {
-      const y = sheet.height * n / 12
-      ctx.moveTo(0, y)
-      ctx.lineTo(sheet.width, y)
-    }
-    ctx.stroke()
-    mapOfGlobe.image = sheet
-    mapOfGlobe.needsUpdate = true
-    redraw()
-  })
-  mapOfGlobe.colorSpace = THREE.SRGBColorSpace
-  mapOfGlobe.wrapS = THREE.RepeatWrapping
-  mapOfGlobe.anisotropy = anisotropy
+  const mapOfGlobe = loadMap(globeColor)
   mapOfGlobe.offset.x = 0.25
   const stone = mat(0x92806d, stoneMap)
-  const plaster = mat(0xaca397, stoneMap)
+  const plaster = mat(0xe5dcc9, loadMap(limewash, true, 3, 2))
   const stoneRelief = stoneMap.clone()
   stoneRelief.colorSpace = THREE.NoColorSpace
   stoneRelief.needsUpdate = true
@@ -136,38 +99,18 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   const flame = new THREE.MeshBasicMaterial({ color: 0xffcf7e })
   const blueGlass = new THREE.MeshBasicMaterial({ color: 0x799aaf })
   const spines = [0x873f30, 0x554c2e, 0x33504b, 0x8b7146, 0x543d45, 0x686056].map(color => mat(color, clothMap))
-  const spineFaces = spines.map((material, index) => {
-    const cover = document.createElement('canvas')
-    cover.width = 256
-    cover.height = 512
-    const context = cover.getContext('2d')!
-    context.fillStyle = '#' + material.color.getHexString()
-    context.fillRect(0, 0, 256, 512)
-    const patina = context.createLinearGradient(0, 0, 256, 0)
-    patina.addColorStop(0, '#140c0a99')
-    patina.addColorStop(0.38, '#e6bb7723')
-    patina.addColorStop(1, '#140c0a90')
-    context.fillStyle = patina
-    context.fillRect(0, 0, 256, 512)
-    context.strokeStyle = '#c3a66d'
-    context.lineWidth = 5
-    context.strokeRect(22, 49, 212, 414)
-    for (const y of [83, 106, 408, 431]) {
-      context.beginPath()
-      context.moveTo(32, y)
-      context.lineTo(224, y)
-      context.stroke()
-    }
-    context.fillStyle = '#e1c994'
-    context.textAlign = 'center'
-    context.font = 'bold 55px Georgia'
-    context.fillText(['I', 'II', 'III', 'IV', 'V', 'VI'][index], 128, 255)
-    const map = new THREE.CanvasTexture(cover)
-    map.colorSpace = THREE.SRGBColorSpace
-    map.anisotropy = anisotropy
-    return mat(0xffffff, map)
+  const bindingImage = new THREE.TextureLoader().load(bindings, () => {
+    for (const cover of spineFaces) cover.map!.needsUpdate = true
+    redraw()
   })
-
+  bindingImage.colorSpace = THREE.SRGBColorSpace
+  bindingImage.anisotropy = anisotropy
+  const spineFaces = spines.map((_, index) => {
+    const face = bindingImage.clone()
+    face.repeat.x = 0.154
+    face.offset.x = index / 6 + 0.006
+    return mat(0xffffff, face)
+  })
   function box(x: number, y: number, z: number, width: number, height: number, depth: number,
     material: THREE.Material, role?: string, turn = 0) {
     if (!role) {
@@ -311,7 +254,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   finishedFloor((basementLeft - 8) / 2, (basement.front + 15) / 2, basementLeft + 8, 15 - basement.front, 0)
   finishedFloor((basementRight + 8) / 2, (basement.front + 15) / 2, 8 - basementRight, 15 - basement.front, 0)
   finishedFloor(basement.x, (basement.back + 15) / 2, basement.width, 15 - basement.back, 0)
-  box(0, 0.027, -1.3, 3.15, 0.031, 24.1, rug)
+  box(0, 0.027, -1.3, 3.15, 0.031, 24.1, mat(0xe3cdb6, loadMap(runner, true, 1, 8)))
   for (const x of [-1.48, 1.48]) {
     box(x, 0.044, -1.3, 0.075, 0.008, 23.85, rugBorder)
     box(x * 0.93, 0.044, -1.3, 0.027, 0.008, 23.85, rugBorder)
@@ -631,7 +574,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
       }
       exhibits[id] = new THREE.Vector3(x, 1.32, z)
     } else {
-      const varnish = new THREE.MeshPhysicalMaterial({map: mapOfGlobe, color: 0xf3d2a0,
+      const varnish = new THREE.MeshPhysicalMaterial({map: mapOfGlobe, color: 0xffffff, emissive: 0xffffff, emissiveMap: mapOfGlobe, emissiveIntensity: 0.54,
         roughness: 0.53, clearcoat: 0.28, clearcoatRoughness: 0.35})
       const globe = new THREE.Mesh(new THREE.SphereGeometry(0.38, 96, 64), varnish)
       globe.name = 'archive-globe-sphere'

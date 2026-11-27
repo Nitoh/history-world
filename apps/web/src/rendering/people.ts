@@ -104,6 +104,15 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
         + hem * 0.034 * Math.sin(angle * 15 - y * 12)
       folds.setXYZ(index, x * strength, y + hem * Math.cos(angle * 5) * 0.012, z * strength)
     }
+    if (spec.hood) {
+      // Longer gowns widen below the hips and fall in heavier vertical folds.
+      for (let i = 0; i < folds.count; i++) {
+        const y = folds.getY(i)
+        const skirt = THREE.MathUtils.clamp((0.98 - y) / 0.36, 0, 1)
+        folds.setXYZ(i, folds.getX(i) * (1 + skirt * 0.35), y - skirt * 0.43,
+          folds.getZ(i) * (1 + skirt * 0.45))
+      }
+    }
     coatGeometry.computeVertexNormals()
     const coat = new THREE.Mesh(coatGeometry, cloth)
     coat.scale.z = 0.64

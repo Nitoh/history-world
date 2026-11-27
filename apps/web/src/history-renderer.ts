@@ -1,7 +1,16 @@
 import * as THREE from 'three'
 
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+
 export function createHistoryRenderer(host: HTMLElement, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
+  const bounce = new RoomEnvironment()
+  const generator = new THREE.PMREMGenerator(renderer)
+  const reflection = generator.fromScene(bounce, 0.06)
+  scene.environment = reflection.texture
+  scene.environmentIntensity = 0.32
+  bounce.dispose()
+  generator.dispose()
   const canvas = renderer.domElement
   let disposed = false
   const draw = () => { if (!disposed) renderer.render(scene, camera) }
@@ -33,6 +42,8 @@ export function createHistoryRenderer(host: HTMLElement, scene: THREE.Scene, cam
       disposed = true
       observer.disconnect()
       renderer.setAnimationLoop(null)
+      scene.environment = null
+      reflection.dispose()
       renderer.dispose()
       canvas.remove()
     },

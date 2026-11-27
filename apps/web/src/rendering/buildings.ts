@@ -192,6 +192,23 @@ export function createBuildingRenderer(materials: BuildingMaterials) {
     opening(parent, { x: 0, bottom: height + 0.41, z: 0.085, width: 0.31, height: 0.56, pointed: true, frame })
     box(parent, materials.masonry, -half * 0.53, height + rise * 0.64, -depth * 0.64, 0.40, 2.15, 0.49, 0.033)
     box(parent, stone, -half * 0.53, height + rise * 0.64 + 1.08, -depth * 0.64, 0.50, 0.13, 0.59, 0.028)
+    // Upper-storey brackets cast small shadows below the projecting sill.
+    for (let i = -2; i <= 2; i++) {
+      const corbelX = i * width * 0.19
+      box(parent, frame, corbelX, height * 0.46 - 0.13, 0.14, 0.13, 0.21, 0.23, 0.028)
+        .rotation.x = -0.18
+    }
+    const shopX = entryX <= 0 ? half * 0.53 : -half * 0.53
+    opening(parent, {x: shopX, bottom: 0.86, z: 0.076, width: width * 0.24,
+      height: 0.94, frame})
+    box(parent, timber, shopX, 0.84, 0.23, width * 0.31, 0.075, 0.44, 0.02)
+    if (timberFrame) {
+      for (const side of [-1, 1]) {
+        const rake = box(parent, timber, side * half / 2, height + rise / 2, 0.11,
+          Math.hypot(half, rise), 0.13, 0.16, 0.022)
+        rake.rotation.z = -side * Math.atan2(rise, half)
+      }
+    }
     batchDetails(parent, shell)
     return { object: parent, collision: shell }
   }

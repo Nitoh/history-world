@@ -169,3 +169,5 @@ bei einem Abstand von mehr als 3,2 Metern oder nach 16 Sekunden.
   Kollisionsregeln bleiben im Schauplatz.
 - `history-renderer.ts` ist die gemeinsame Laufzeit für Farbe, Auflösung,
   Kantenglättung und Schatten. Das AgX-Tonemapping gilt in beiden Welten.
+
+Die Bildtexturen für Teppich, Ledereinbände, Kalkputz und Leinen wurden für das Projekt mit KI erzeugt. Sie dienen der szenischen Ausgestaltung.
