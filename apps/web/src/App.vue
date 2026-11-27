@@ -89,6 +89,7 @@ const movement = [
 let room: ReturnType<typeof createRoom> | undefined
 let previousFocus: HTMLElement | null = null
 let nativeFullscreen = false
+const heldPointers = new Map<number, string>()
 let drag: { id: number; x: number; y: number; distance: number } | null = null
 const coarse = window.matchMedia('(pointer: coarse)')
 
@@ -149,7 +150,8 @@ async function inspect(id: string) {
   reading.value = undefined
   bookPage.value = 0
   shelfIndex.value = 0
-  room?.pause()
+  clearMovement()
+  room?.holdView()
   if (room) {
     if (!expanded.value) stage.value?.scrollIntoView({ block: 'center' })
     room.focus(id)
@@ -165,7 +167,7 @@ async function restoreFocus() {
   reading.value = undefined
   room?.restoreView()
   await nextTick()
-  const focus = previousFocus ?? enterButton.value
+  const focus = active.value ? host.value : previousFocus ?? enterButton.value
   previousFocus = null
   focus?.focus({ preventScroll: true })
 }
@@ -230,9 +232,9 @@ function fallbackKeys(event: KeyboardEvent) {
 }
 
 function startLook(event: PointerEvent) {
-  if (!touch.value || !active.value || drag || event.button !== 0) return
+  if (!active.value || selected.value || document.pointerLockElement || drag || event.button !== 0) return
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, distance: 0 }
-  const element = event.currentTarget as HTMLElement
+  const element = event.target as HTMLElement
   element.setPointerCapture(event.pointerId)
 }
 
@@ -248,26 +250,43 @@ function moveLook(event: PointerEvent) {
 
 function endLook(event: PointerEvent) {
   if (drag?.id !== event.pointerId) return
-  if (event.type === 'pointerup' && drag.distance < 9) room?.inspect()
+  if (touch.value && event.type === 'pointerup' && drag.distance < 9) room?.inspect()
   drag = null
 }
 
 function holdMovement(event: PointerEvent, key: string) {
   const button = event.currentTarget as HTMLButtonElement
   button.setPointerCapture(event.pointerId)
+  heldPointers.set(event.pointerId, key)
   room?.setMovement(key, true)
+}
+
+function releaseMovement(event: PointerEvent) {
+  const key = heldPointers.get(event.pointerId)
+  heldPointers.delete(event.pointerId)
+  if (key && !Array.from(heldPointers.values()).includes(key)) room?.setMovement(key, false)
+}
+
+function clearMovement() {
+  for (const key of heldPointers.values()) room?.setMovement(key, false)
+  heldPointers.clear()
+  drag = null
 }
 
 onMounted(() => {
   touch.value = coarse.matches
   document.addEventListener('fullscreenchange', syncFullscreen)
   window.addEventListener('keydown', fallbackKeys)
+  window.addEventListener('blur', clearMovement)
+  window.addEventListener('pointerup', releaseMovement)
+  window.addEventListener('pointercancel', releaseMovement)
+  document.addEventListener('visibilitychange', clearMovement)
   if (!host.value) return
   try {
     room = createRoom(host.value, {
       active(value) {
         active.value = value
-        if (!value) drag = null
+        if (!value) clearMovement()
         if (value) visited.value = true
         if (!value && !selected.value) nextTick(() => enterButton.value?.focus({ preventScroll: true }))
       },
@@ -285,6 +304,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', syncFullscreen)
   window.removeEventListener('keydown', fallbackKeys)
+  window.removeEventListener('blur', clearMovement)
+  window.removeEventListener('pointerup', releaseMovement)
+  window.removeEventListener('pointercancel', releaseMovement)
+  document.removeEventListener('visibilitychange', clearMovement)
   room?.dispose()
 })
 </script>
@@ -296,11 +319,11 @@ onBeforeUnmount(() => {
   </header>
   <main id="start">
     <section ref="stage" class="room" :class="{ expanded, 'touch-active': touch && active }" aria-labelledby="room-title">
-      <div ref="host" class="room-canvas" @pointerdown="startLook" @pointermove="moveLook"
+      <div ref="host" class="room-canvas" tabindex="-1" @pointerdown="startLook" @pointermove="moveLook"
         @pointerup="endLook" @pointercancel="endLook" @lostpointercapture="endLook"></div>
       <div v-if="!active && !selected" class="room-intro">
         <h1 id="room-title">Die Archivhalle</h1>
-        <p>Folge dem Mittelgang zu den Exponaten oder nimm die Treppe rechts zur Galerie.</p>
+        <p>Folge dem Mittelgang zu den Exponaten oder nimm die Treppe rechts ins Obergeschoss.</p>
         <button v-if="ready" ref="enterButton" class="primary" @click="enter()">
           {{ visited ? 'Raum fortsetzen' : 'Raum betreten' }}
         </button>
@@ -313,12 +336,12 @@ onBeforeUnmount(() => {
       <h1 v-else id="room-title" class="sr-only">Die Archivhalle</h1>
       <div v-if="active" class="aim" :class="{ 'has-target': aimedAt }" aria-hidden="true">+</div>
       <div v-if="active && aimedAt" class="target" role="status">{{ aimedAt.title }}{{ touch ? '' : ' · E oder Klick' }}</div>
-      <div v-if="active && touch" class="touch-ui">
+      <div v-if="active && touch && !selected" class="touch-ui" @contextmenu.prevent @selectstart.prevent>
         <div class="touch-pad" aria-label="Bewegen">
           <button v-for="direction in movement" :key="direction.key" type="button" :aria-label="direction.label"
             @pointerdown.prevent="holdMovement($event, direction.key)"
-            @pointerup="room?.setMovement(direction.key, false)" @pointercancel="room?.setMovement(direction.key, false)"
-            @lostpointercapture="room?.setMovement(direction.key, false)">{{ direction.icon }}</button>
+            @pointerup="releaseMovement" @pointercancel="releaseMovement"
+            @lostpointercapture="releaseMovement">{{ direction.icon }}</button>
         </div>
         <button class="room-button touch-pause" @click="room?.pause()">Pause</button>
         <button class="primary touch-inspect" :disabled="!aimedAt" @click="room?.inspect()">Untersuchen</button>
@@ -420,7 +443,7 @@ onBeforeUnmount(() => {
           </template>
           <div class="dialog-actions">
             <button v-if="reading" class="room-button" @click="backToCollection">Zur Sammlung</button>
-            <form method="dialog"><button class="primary">Schließen</button></form>
+            <form method="dialog"><button class="primary" @click="room?.reclaimMouse()">Schließen</button></form>
           </div>
         </template>
       </dialog>

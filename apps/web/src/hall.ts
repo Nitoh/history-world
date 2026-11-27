@@ -79,6 +79,13 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   mapOfGlobe.offset.x = 0.25
   const stone = mat(0x92806d, stoneMap)
   const plaster = mat(0xaca397, stoneMap)
+  const stoneRelief = stoneMap.clone()
+  stoneRelief.colorSpace = THREE.NoColorSpace
+  stoneRelief.needsUpdate = true
+  for (const surface of [stone, plaster]) {
+    surface.bumpMap = stoneRelief
+    surface.bumpScale = surface === stone ? 0.065 : 0.026
+  }
   const brass = mat(0xc69a53, undefined, 0.48)
   const iron = mat(0x292826)
   const paper = mat(0xdfbf8c, stoneMap)
@@ -108,7 +115,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     mesh.castShadow = true
     mesh.receiveShadow = true
     scene.add(mesh)
-    if (role === 'solid' || role.startsWith('shelf-')) obstacles.push(new THREE.Box3().setFromObject(mesh))
+    if (role === 'solid' || role === 'basement-gate' || role.startsWith('shelf-')) obstacles.push(new THREE.Box3().setFromObject(mesh))
     if (role !== 'solid') mesh.userData.exhibitId = role
     solids.push(mesh)
   }
@@ -208,12 +215,28 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
 
   scene.background = new THREE.Color(0x252020)
   scene.fog = new THREE.FogExp2(0x302720, 0.026)
-  floor(0, 0, 16, 30, 0)
-  const boards = new THREE.Mesh(new THREE.PlaneGeometry(16, 30), floorboards)
-  boards.rotation.x = -Math.PI / 2
-  boards.position.y = 0.002
-  boards.receiveShadow = true
-  scene.add(boards)
+  function finishedFloor(x: number, z: number, width: number, depth: number, height: number) {
+    floor(x, z, width, depth, height)
+    const geometry = new THREE.PlaneGeometry(width, depth)
+    const uv = geometry.getAttribute('uv')
+    for (let index = 0; index < uv.count; index++) {
+      uv.setXY(index, (x + (uv.getX(index) - 0.5) * width + 8) / 16,
+        (15 - z + (uv.getY(index) - 0.5) * depth) / 30)
+    }
+    const boards = new THREE.Mesh(geometry, floorboards)
+    boards.rotation.x = -Math.PI / 2
+    boards.position.set(x, height + 0.002, z)
+    boards.receiveShadow = true
+    scene.add(boards)
+  }
+
+  const basement = { x: -4.55, width: 2.35, front: 11.53, back: 14.86 }
+  const basementLeft = basement.x - basement.width / 2
+  const basementRight = basement.x + basement.width / 2
+  finishedFloor(0, (basement.front - 15) / 2, 16, basement.front + 15, 0)
+  finishedFloor((basementLeft - 8) / 2, (basement.front + 15) / 2, basementLeft + 8, 15 - basement.front, 0)
+  finishedFloor((basementRight + 8) / 2, (basement.front + 15) / 2, 8 - basementRight, 15 - basement.front, 0)
+  finishedFloor(basement.x, (basement.back + 15) / 2, basement.width, 15 - basement.back, 0)
   box(0, 0.027, -1.3, 3.15, 0.031, 24.1, rug)
   for (const x of [-1.48, 1.48]) {
     box(x, 0.044, -1.3, 0.075, 0.008, 23.85, rugBorder)
@@ -241,13 +264,56 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     }
   }
 
-  floor(-6.58, -5.8, 2.82, 18.1, 3.12)
-  floor(6.58, -6.40, 2.82, 16.9, 3.12)
-  floor(0, -13.75, 10.34, 2.2, 3.12)
-  rail(-5.17, -4.75, 16)
-  rail(5.17, -5.39, 14.75)
-  rail(0, -12.65, 10.3, true)
-  rail(-6.56, 3.25, 2.79, true)
+  // A true upper room over the rear half of the hall. The open strip in
+  // front of it keeps the stair landing in view and leaves the entry tall.
+  const upper = { front: 2.02, back: -14.85, height: 3.12, width: 15.88 }
+  finishedFloor(0, (upper.front + upper.back) / 2, upper.width, upper.front - upper.back, upper.height)
+  box(0, 2.94, upper.front, upper.width, 0.36, 0.22, panel)
+  box(0, 2.81, upper.front + 0.08, upper.width, 0.075, 0.23, edge)
+  rail(-1.29, upper.front, 13.22, true)
+  for (const z of [-12.9, -10.4, -7.9, -5.4, -2.9, -0.4, 1.8]) {
+    box(0, 2.78, z, upper.width, 0.19, 0.23, oak)
+    box(0, 2.675, z, upper.width, 0.045, 0.28, edge)
+  }
+  for (const x of [-4.05, 4.05]) {
+    for (const z of [-10.6, -4.5, 1.74]) {
+      box(x, 1.4, z, 0.34, 2.80, 0.34, oak, 'solid')
+      box(x, 0.14, z, 0.54, 0.28, 0.54, stone, 'solid')
+      box(x, 2.67, z, 0.6, 0.25, 0.6, edge)
+    }
+  }
+  for (let section = -4; section <= 4; section++) {
+    const x = section * 1.7
+    box(x, 3.67, -14.76, 1.62, 1.1, 0.11, panel)
+    box(x, 3.68, -14.68, 1.31, 0.77, 0.08, oak)
+    box(x, 3.68, -14.62, 1.21, 0.67, 0.06, panel)
+  }
+  box(0, 4.24, -14.63, 15.4, 0.11, 0.22, edge)
+  for (const x of [-4.55, 0, 4.55]) {
+    const opening = new THREE.Shape()
+    opening.moveTo(-0.66, 0)
+    opening.lineTo(0.66, 0)
+    opening.lineTo(0.66, 1.43)
+    opening.absellipse(0, 1.43, 0.66, 0.54, 0, Math.PI, false)
+    opening.closePath()
+    const glazing = new THREE.Mesh(new THREE.ShapeGeometry(opening, 30), blueGlass)
+    glazing.position.set(x, 4.93, -14.72)
+    scene.add(glazing)
+    arch(0.66, 0.54, 0.14, 0.18, x, 6.36, -14.77, stone)
+    for (const side of [-1, 1]) box(x + side * 0.72, 5.64, -14.69, 0.15, 1.44, 0.20, stone)
+    for (const offset of [-0.34, 0, 0.34]) box(x + offset, 5.65, -14.58, 0.034, 1.44, 0.05, iron)
+    for (const y of [5.28, 5.64, 6, 6.36]) box(x, y, -14.58, 1.36, 0.03, 0.05, iron)
+    box(x, 4.88, -14.62, 1.75, 0.13, 0.33, stone)
+  }
+  // Keep the rear central bay unobstructed as a landing for a future stair.
+  for (const x of [-2.5, 2.5]) {
+    box(x, 3.57, -4.6, 0.9, 0.9, 2.25, oak, 'solid')
+    box(x, 4.04, -4.6, 1.02, 0.065, 2.4, edge, 'solid')
+    for (const z of [-5.27, -4.49, -3.93]) {
+      box(x, 4.12, z, 0.28, 0.085, 0.37, spines[Math.floor(random() * spines.length)])
+      box(x, 4.17, z, 0.23, 0.024, 0.31, paper)
+    }
+  }
   for (let step = 0; step < 16; step++) {
     const height = (step + 1) * 3.12 / 16
     const z = 8.22 - step * 0.4
@@ -280,12 +346,81 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     }
   }
   for (const x of [-2.8, 0, 2.8]) {
-    box(x, 2.02, -14.72, 2.35, 4.04, 0.16, panel, 'solid')
-    box(x, 1.94, -14.61, 1.97, 3.53, 0.11, oak)
-    for (const y of [0.81, 2.61]) box(x, y, -14.54, 1.74, 0.065, 0.1, edge)
-    arch(0.94, 0.7, 0.2, 0.16, x, 3.81, -14.7, stone)
-    box(x + 0.52, 1.31, -14.46, 0.1, 0.1, 0.1, brass)
+    const spring = 2.15
+    box(x, spring / 2, -14.73, 1.9, spring, 0.16, panel, 'solid')
+    const door = new THREE.Shape()
+    door.moveTo(-0.91, 0)
+    door.lineTo(0.91, 0)
+    door.lineTo(0.91, spring)
+    door.absellipse(0, spring, 0.91, 0.47, 0, Math.PI, false)
+    door.closePath()
+    const doorLeaf = new THREE.Mesh(new THREE.ExtrudeGeometry(door, {
+      depth: 0.10, curveSegments: 38, bevelEnabled: true,
+      bevelThickness: 0.025, bevelSize: 0.021, bevelSegments: 3,
+    }), oak)
+    doorLeaf.position.set(x, 0.016, -14.65)
+    doorLeaf.receiveShadow = true
+    scene.add(doorLeaf)
+    for (const side of [-1, 1]) {
+      box(x + side * 1.01, 1.08, -14.54, 0.185, 2.16, 0.22, stone)
+      box(x + side * 1.01, 0.13, -14.51, 0.26, 0.26, 0.29, stone)
+      box(x + side * 0.46, 1.02, -14.5, 0.04, 2.0, 0.075, edge)
+    }
+    for (const y of [0.42, 1.95]) box(x, y, -14.48, 1.70, 0.07, 0.09, edge)
+    arch(0.91, 0.47, 0.18, 0.22, x, spring, -14.66, stone)
+    box(x + 0.54, 1.19, -14.36, 0.086, 0.11, 0.08, brass)
   }
+
+  const gateId = 'basement-gate'
+  const gateZ = basement.front + 0.015
+  exhibits[gateId] = new THREE.Vector3(basement.x, 1.14, gateZ)
+  for (let step = 0; step < 9; step++) {
+    const y = -(step + 1) * 0.185
+    const z = basement.front + 0.184 + step * 0.37
+    box(basement.x, y - 0.14, z, basement.width, 0.28, 0.37, stone)
+    box(basement.x, y - 0.019, z - 0.164, basement.width, 0.042, 0.063, plaster)
+  }
+  for (const x of [basementLeft, basementRight]) {
+    box(x, -0.82, (basement.front + basement.back) / 2, 0.14, 1.65, 3.33, stone)
+    box(x, 0.55, (basement.front + basement.back) / 2, 0.14, 1.10, 3.33, iron, 'solid')
+    box(x, 1.105, (basement.front + basement.back) / 2, 0.21, 0.11, 3.48, oak)
+  }
+  box(basement.x, 0.55, basement.back, basement.width, 1.10, 0.14, panel, 'solid')
+  for (let n = 0; n <= 12; n++) {
+    box(basementLeft + n * basement.width / 12, 0.72, gateZ, 0.055, 1.44, 0.07, iron)
+  }
+  for (const y of [0.11, 0.785, 1.39]) box(basement.x, y, gateZ, basement.width, 0.087, 0.07, iron, gateId)
+  // The collision box spans the openings between the grille bars.
+  obstacles.push(new THREE.Box3(
+    new THREE.Vector3(basementLeft, 0, gateZ - 0.05),
+    new THREE.Vector3(basementRight, 1.45, gateZ + 0.05)))
+  box(basement.x, 1.12, gateZ - 0.055, 1.42, 0.36, 0.07, edge, gateId)
+  const notice = document.createElement('canvas')
+  notice.width = 1024
+  notice.height = 256
+  const noticeContext = notice.getContext('2d')!
+  noticeContext.fillStyle = '#30251c'
+  noticeContext.fillRect(0, 0, 1024, 256)
+  noticeContext.strokeStyle = '#c5a375'
+  noticeContext.lineWidth = 9
+  noticeContext.strokeRect(18, 18, 988, 220)
+  noticeContext.textAlign = 'center'
+  noticeContext.fillStyle = '#ffedcc'
+  noticeContext.font = 'bold 78px Georgia'
+  noticeContext.fillText('Keller', 512, 111)
+  noticeContext.font = '44px Georgia'
+  noticeContext.fillText('Noch nicht freigeschaltet', 512, 191)
+  const noticeMap = new THREE.CanvasTexture(notice)
+  noticeMap.colorSpace = THREE.SRGBColorSpace
+  noticeMap.anisotropy = anisotropy
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.37, 0.324),
+    new THREE.MeshBasicMaterial({ map: noticeMap, side: THREE.DoubleSide }))
+  sign.rotation.y = Math.PI
+  sign.position.set(basement.x, 1.12, gateZ - 0.094)
+  scene.add(sign)
+  const cellarLight = new THREE.PointLight(0xf6ac68, 14, 4)
+  cellarLight.position.set(basement.x, 0.04, basement.back - 0.28)
+  scene.add(cellarLight)
 
   function lamp(x: number, y: number, z: number, intensity: number) {
     box(x, y, z, 0.14, 0.24, 0.14, flame)
@@ -297,6 +432,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   }
 
   for (const z of [-9.8, -3.8, 2.2, 8.2]) {
+    if (z < 2) lamp(0, 2.49, z, 31)
     box(0, 7.28, z, 0.05, 3.48, 0.05, iron)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.89, 0.035, 8, 40), brass)
     ring.rotation.x = Math.PI / 2
@@ -309,6 +445,10 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     lamp(0, 5.58, z, 75)
   }
   scene.add(new THREE.HemisphereLight(0xd1dbe1, 0x7e5b47, 1.15))
+  const upperLight = new THREE.SpotLight(0xcbdcf0, 265, 18, 0.69, 0.7, 2)
+  upperLight.position.set(-7.2, 6.65, -5.6)
+  upperLight.target.position.set(1, 3.15, -7.5)
+  scene.add(upperLight, upperLight.target)
   const daylight = new THREE.DirectionalLight(0xb0c9e6, 0.82)
   daylight.position.set(-5, 8, -5)
   scene.add(daylight)
@@ -346,7 +486,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   readingLight.position.set(-7, 6.3, 3.7)
   readingLight.target.position.set(-0.5, 0.5, -0.9)
   readingLight.castShadow = true
-  readingLight.shadow.mapSize.set(1024, 1024)
+  readingLight.shadow.mapSize.set(2048, 2048)
   readingLight.shadow.normalBias = 0.025
   readingLight.shadow.bias = -0.00018
   readingLight.shadow.autoUpdate = false

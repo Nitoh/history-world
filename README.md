@@ -118,3 +118,16 @@ Vollbild nicht erlaubt, füllt die Halle das verfügbare Browserfenster. Auf
 Touchgeräten bewegt man sich mit den eingeblendeten Pfeiltasten und dreht
 die Ansicht durch Wischen. Ein anvisiertes Objekt lässt sich antippen oder
 über »Untersuchen« öffnen.
+
+### Stockwerke und Keller
+
+Das begehbare Obergeschoss überspannt die hintere Hallenhälfte. Der vordere
+Luftraum bleibt offen, damit die vorhandene Treppe sichtbar in die Etage führt.
+Die mittlere Zone im hinteren Teil des Obergeschosses ist als Anschluss für
+eine weitere Treppe reserviert. Für den Ausbau dort eine Deckenöffnung und
+eine Folge begehbarer Stufen einfügen. Die drei Türen unter dem Geschoss liegen
+vollständig unter der Decke.
+
+Der Kellerabgang neben dem Eingang ist als sichtbare Treppe mit Gitter
+umgesetzt. Für die Freischaltung den Gitter-Kollisionskörper entfernen, die
+Stufen als begehbare Flächen registrieren und an eine Kellerebene anschließen.

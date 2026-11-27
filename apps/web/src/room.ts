@@ -39,7 +39,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
     const width = Math.max(host.clientWidth, 1)
     const height = Math.max(host.clientHeight, 1)
     // Retain native Retina resolution while limiting large canvases on high-DPI screens.
-    const ratio = Math.min(window.devicePixelRatio, 2.5, Math.sqrt(6_000_000 / (width * height)))
+    const ratio = Math.min(window.devicePixelRatio, 3, Math.sqrt(7_500_000 / (width * height)))
     renderer.setPixelRatio(ratio)
     renderer.setSize(width, height)
     camera.aspect = width / height
@@ -58,6 +58,8 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
   let lastFrame = 0
   let started = false
   let touchMode = false
+  let inspecting = false
+  let returning = false
   const lookAngles = new THREE.Euler(0, 0, 0, 'YXZ')
 
   function updateTarget(next: string | null) {
@@ -67,22 +69,21 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
   }
 
   function inspect() {
-    if (started && target) events.inspect(target)
+    if (started && !inspecting && !returning && target) events.inspect(target)
   }
 
   function keyDown(event: KeyboardEvent) {
-    if (!started) return
+    if (!started || inspecting) return
     if (movementKeys.includes(event.code)) {
       event.preventDefault()
       keys.add(event.code)
     }
     if ((event.code === 'KeyE' || event.code === 'Enter') && !event.repeat) inspect()
-    if (event.code === 'Escape' && touchMode) stop()
+    if (event.code === 'Escape' && !controls.isLocked) stop()
   }
 
   const keyUp = (event: KeyboardEvent) => { keys.delete(event.code) }
   const clearKeys = () => keys.clear()
-  const pointerError = () => events.error()
   function walkLevel(x: number, z: number) {
     let height: number | undefined
     for (const surface of surfaces) {
@@ -102,7 +103,8 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       x > min.x - 0.22 && x < max.x + 0.22 && z > min.z - 0.22 && z < max.z + 0.22)
     if (blocked) return
     ground = height
-    camera.position.set(x, ground + eyeHeight, z)
+    camera.position.x = x
+    camera.position.z = z
   }
 
   function move(right: number, forward: number) {
@@ -110,12 +112,12 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
     controls.moveRight(right)
     controls.moveForward(forward)
     const { x: nextX, z: nextZ } = camera.position
-    camera.position.set(x, ground + eyeHeight, z)
+    camera.position.set(x, camera.position.y, z)
     tryStep(nextX, z)
     tryStep(camera.position.x, nextZ)
   }
 
-  function animateCamera(position: THREE.Vector3, rotation: THREE.Quaternion) {
+  function animateCamera(position: THREE.Vector3, rotation: THREE.Quaternion, complete?: () => void) {
     cancelAnimationFrame(focusFrame)
     const from = camera.position.clone()
     const angle = camera.quaternion.clone()
@@ -127,6 +129,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       camera.quaternion.slerpQuaternions(angle, rotation, smooth)
       renderer.render(scene, camera)
       if (t < 1) focusFrame = requestAnimationFrame(update)
+      else complete?.()
     }
     update(start)
   }
@@ -135,7 +138,8 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
     if (!walkPose) return
     const { position, rotation } = walkPose
     if (animate) {
-      animateCamera(position, rotation)
+      returning = true
+      animateCamera(position, rotation, () => { returning = false; walkPose = undefined })
       return
     }
     cancelAnimationFrame(focusFrame)
@@ -145,7 +149,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
   }
 
   function frame(now: number) {
-    if (!started) return
+    if (!started || inspecting || returning) return
     const delta = Math.min((now - lastFrame) / 1000, 0.04)
     lastFrame = now
     const forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) -
@@ -154,6 +158,8 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       Number(keys.has('KeyA') || keys.has('ArrowLeft'))
     const speed = 3.35 * delta / (Math.hypot(right, forward) || 1)
     move(right * speed, forward * speed)
+    const eyeOffset = ground + eyeHeight - camera.position.y
+    camera.position.y += Math.abs(eyeOffset) < 0.004 ? eyeOffset : eyeOffset * (1 - Math.exp(-22 * delta))
     camera.updateMatrixWorld()
     ray.setFromCamera(center, camera)
     const hit = ray.intersectObjects(rayObjects, false)[0]
@@ -162,6 +168,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
   }
 
   function start() {
+    if (started) return
     restoreView(false)
     started = true
     lastFrame = performance.now()
@@ -179,15 +186,40 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
   }
 
   controls.addEventListener('lock', start)
-  controls.addEventListener('unlock', () => { if (!touchMode) stop() })
+  controls.addEventListener('unlock', () => { if (!touchMode && !inspecting && !returning) stop() })
   window.addEventListener('keydown', keyDown)
   window.addEventListener('keyup', keyUp)
   window.addEventListener('blur', clearKeys)
-  document.addEventListener('pointerlockerror', pointerError)
-  const mouseInspect = () => { if (!touchMode) inspect() }
+  document.addEventListener('visibilitychange', clearKeys)
+  function requestMouse(report: boolean) {
+    if (!canvas.requestPointerLock) {
+      if (report) events.error()
+      return
+    }
+    try {
+      const result: Promise<void> | undefined = canvas.requestPointerLock()
+      result?.catch(() => { if (report) events.error() })
+    } catch {
+      if (report) events.error()
+    }
+  }
+  const mouseInspect = () => {
+    if (touchMode || !started || inspecting || returning) return
+    if (controls.isLocked) inspect()
+    else requestMouse(false)
+  }
   canvas.addEventListener('click', mouseInspect)
 
   return {
+    holdView() {
+      inspecting = true
+      clearKeys()
+      updateTarget(null)
+      if (document.pointerLockElement === canvas) controls.unlock()
+    },
+    reclaimMouse() {
+      if (started && !touchMode && !controls.isLocked) requestMouse(false)
+    },
     focus(id: string) {
       const object = exhibits[id]
       if (!object) return
@@ -197,6 +229,9 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       if (id.startsWith('shelf-')) {
         shot.position.set(object.x - Math.sign(object.x) * 2.35, object.y + 0.12, object.z + 0.42)
         shot.lookAt(object.x, object.y - 0.12, object.z)
+      } else if (id === 'basement-gate') {
+        shot.position.set(object.x + 0.34, 1.68, object.z - 2)
+        shot.lookAt(object)
       } else if (id === 'orientation-globe') {
         shot.position.set(object.x + 0.44, object.y + 0.27, object.z + 1.55)
         shot.lookAt(object.x, object.y - 0.24, object.z)
@@ -230,6 +265,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       currentPage = 0
       displayBook(false)
       restoreView(true)
+      inspecting = false
     },
     enter(touch: boolean) {
       if (touch) {
@@ -237,29 +273,22 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
         start()
         return
       }
-      if (!canvas.requestPointerLock) return events.error()
-      try {
-        // Browsers return either a promise or undefined.
-        const result: Promise<void> | undefined = canvas.requestPointerLock()
-        result?.catch(pointerError)
-      } catch {
-        pointerError()
-      }
+      requestMouse(true)
     },
     look(dx: number, dy: number) {
-      if (!started || !touchMode) return
+      if (!started || inspecting || returning || controls.isLocked) return
       lookAngles.setFromQuaternion(camera.quaternion)
       lookAngles.y -= dx * 0.004
       lookAngles.x = THREE.MathUtils.clamp(lookAngles.x - dy * 0.004, -1.49, 1.49)
       camera.quaternion.setFromEuler(lookAngles)
     },
     setMovement(key: string, pressed: boolean) {
-      if (pressed && started && touchMode) keys.add(key)
+      if (pressed && started && !inspecting && touchMode) keys.add(key)
       else keys.delete(key)
     },
     inspect,
     pause() {
-      if (touchMode) stop()
+      stop()
       if (document.pointerLockElement === canvas) controls.unlock()
     },
     dispose() {
@@ -273,7 +302,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       window.removeEventListener('keydown', keyDown)
       window.removeEventListener('keyup', keyUp)
       window.removeEventListener('blur', clearKeys)
-      document.removeEventListener('pointerlockerror', pointerError)
+      document.removeEventListener('visibilitychange', clearKeys)
       canvas.removeEventListener('click', mouseInspect)
       const usedMaterials = new Set<THREE.Material>()
       scene.traverse(object => {
@@ -289,6 +318,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
         }
         if (material instanceof THREE.MeshStandardMaterial) {
           if (material.normalMap) textures.add(material.normalMap)
+          if (material.bumpMap) textures.add(material.bumpMap)
         }
         material.dispose()
       }

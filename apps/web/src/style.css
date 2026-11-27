@@ -170,3 +170,10 @@ body:has(.room.expanded) { overflow: hidden; }
   .book-nav button { min-height: 2.65rem; }
   .reading-page { max-height: 33dvh; }
 }
+
+.touch-ui, .touch-ui button, .touch-active .room-canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.room-canvas:focus { outline: none; }

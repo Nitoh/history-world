@@ -15,6 +15,12 @@
       "title": "Der Orientierungsglobus",
       "description": "Historische Themen bekommen einen Ort und einen Zeitraum. Epochenbezeichnungen können je nach Region etwas anderes meinen. Dieser Globus ist ein frei gestaltetes Objekt der Archivhalle.",
       "sceneId": "archive-room"
+    },
+    {
+      "id": "basement-gate",
+      "title": "Kellerabgang",
+      "description": "Der Keller ist noch nicht freigeschaltet. Das Gitter bleibt bis zum Ausbau geschlossen.",
+      "sceneId": "archive-room"
     }
   ],
   "entries": []
