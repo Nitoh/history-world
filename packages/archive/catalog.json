@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "scenes": [
+    {"id": "archive-room", "title": "Das Archivzimmer", "status": "available"}
+  ],
+  "exhibits": [
+    {
+      "id": "catalog-book",
+      "title": "Das Archivbuch",
+      "description": "Hier sammeln wir beantwortete historische Fragen. Sobald ein Thema erarbeitet und mit Quellen belegt ist, kannst du es in der Wissensübersicht nachlesen.",
+      "sceneId": "archive-room"
+    },
+    {
+      "id": "orientation-globe",
+      "title": "Der Orientierungsglobus",
+      "description": "Historische Themen bekommen einen Ort und einen Zeitraum. Epochenbezeichnungen können je nach Region etwas anderes meinen. Dieser Globus ist ein frei gestaltetes Objekt des Archivzimmers.",
+      "sceneId": "archive-room"
+    }
+  ],
+  "entries": []
+}

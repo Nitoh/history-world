@@ -1,0 +1,12 @@
+{
+  "name": "history-world",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev -w @history-world/web",
+    "build": "npm run check:archive && npm run build -w @history-world/web",
+    "preview": "npm run preview -w @history-world/web",
+    "check:archive": "node packages/archive/check.mjs"
+  },
+  "engines": {"node": ">=22.12"}
+}

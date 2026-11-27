@@ -1,0 +1,6 @@
+{
+  "name": "@history-world/archive",
+  "version": "1.0.0",
+  "private": true,
+  "exports": {"./catalog.json": "./catalog.json"}
+}

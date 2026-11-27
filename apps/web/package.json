@@ -1,0 +1,8 @@
+{
+  "name": "@history-world/web",
+  "private": true,
+  "type": "module",
+  "scripts": {"dev": "vite", "build": "vue-tsc --noEmit && vite build", "preview": "vite preview"},
+  "dependencies": {"@history-world/archive": "1.0.0", "three": "^0.183.0", "vue": "^3.5.0"},
+  "devDependencies": {"@types/three": "^0.183.0", "@vitejs/plugin-vue": "^6.0.0", "typescript": "~5.9.0", "vite": "^7.3.0", "vue-tsc": "^3.2.0"}
+}
