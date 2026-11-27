@@ -76,7 +76,47 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   const floorboards = mat(0xd0b4a0, loadMap(floorColor, true, 6, 11))
   floorboards.normalMap = loadMap(floorRelief, false, 6, 11)
   floorboards.normalScale.setScalar(0.5)
-  const mapOfGlobe = loadMap(globeColor)
+  // Print the cartographic plate onto mottled paper before wrapping the sphere.
+  const mapOfGlobe = new THREE.CanvasTexture(document.createElement('canvas'))
+  new THREE.ImageLoader().load(globeColor, image => {
+    const sheet = document.createElement('canvas')
+    sheet.width = image.width
+    sheet.height = image.height
+    const ctx = sheet.getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    const plate = ctx.getImageData(0, 0, sheet.width, sheet.height)
+    let state = 371
+    for (let y = 0; y < sheet.height; y++) {
+      for (let x = 0; x < sheet.width; x++) {
+        state = (Math.imul(1664525, state) + 1013904223) >>> 0
+        const grain = (state / 4294967296 - 0.5) * 19
+        const fibre = Math.sin(x * 0.013 + Math.sin(y * 0.021)) * Math.cos(y * 0.032) * 6
+        const offset = (y * sheet.width + x) * 4
+        for (let c = 0; c < 3; c++) plate.data[offset + c] += grain + fibre
+      }
+    }
+    ctx.putImageData(plate, 0, 0)
+    ctx.strokeStyle = 'rgba(72,47,25,0.38)'
+    ctx.lineWidth = Math.max(1, sheet.width / 2300)
+    ctx.beginPath()
+    for (let n = 1; n < 24; n++) {
+      const x = sheet.width * n / 24
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x, sheet.height)
+    }
+    for (let n = 1; n < 12; n++) {
+      const y = sheet.height * n / 12
+      ctx.moveTo(0, y)
+      ctx.lineTo(sheet.width, y)
+    }
+    ctx.stroke()
+    mapOfGlobe.image = sheet
+    mapOfGlobe.needsUpdate = true
+    redraw()
+  })
+  mapOfGlobe.colorSpace = THREE.SRGBColorSpace
+  mapOfGlobe.wrapS = THREE.RepeatWrapping
+  mapOfGlobe.anisotropy = anisotropy
   mapOfGlobe.offset.x = 0.25
   const stone = mat(0x92806d, stoneMap)
   const plaster = mat(0xaca397, stoneMap)
@@ -483,7 +523,43 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
 
   // Reading nook between the new-works and frequently-read cabinets.
   const nook = { x: -7.78, z: 7.48 }
-  box(nook.x, 2.32, nook.z, 0.035, 2.75, 1.57, blueGlass)
+  const glazing = document.createElement('canvas')
+  glazing.width = 256
+  glazing.height = 512
+  const glass = glazing.getContext('2d')!
+  const sky = glass.createLinearGradient(0, 0, 145, 512)
+  sky.addColorStop(0, '#9bb1bd')
+  sky.addColorStop(0.52, '#f6e6c9')
+  sky.addColorStop(1, '#bcbaaa')
+  glass.fillStyle = sky
+  glass.fillRect(0, 0, 256, 512)
+  for (let row = -1; row < 18; row++) {
+    for (let col = -1; col < 9; col++) {
+      const u = col * 36 + (row % 2) * 18
+      const v = row * 32
+      glass.beginPath()
+      glass.moveTo(u, v - 32)
+      glass.lineTo(u + 18, v)
+      glass.lineTo(u, v + 32)
+      glass.lineTo(u - 18, v)
+      glass.closePath()
+      glass.fillStyle = random() > 0.5 ? '#9ea59618' : '#ffffff28'
+      glass.fill()
+      glass.strokeStyle = '#675f5060'
+      glass.stroke()
+    }
+  }
+  const paneMap = new THREE.CanvasTexture(glazing)
+  paneMap.colorSpace = THREE.SRGBColorSpace
+  const pane = new THREE.MeshBasicMaterial({ map: paneMap })
+  box(nook.x, 2.32, nook.z, 0.035, 2.75, 1.57, pane)
+  const crown = new THREE.Shape()
+  crown.absellipse(0, 0, 0.79, 0.66, 0, Math.PI, false)
+  crown.closePath()
+  const crownMesh = new THREE.Mesh(new THREE.ShapeGeometry(crown), new THREE.MeshBasicMaterial({color: 0xe3dbc4}))
+  crownMesh.rotation.y = Math.PI / 2
+  crownMesh.position.set(nook.x + 0.02, 3.69, nook.z)
+  scene.add(crownMesh)
   arch(0.79, 0.66, 0.15, 0.18, nook.x, 3.69, nook.z, stone, Math.PI / 2)
   for (const z of [-0.79, -0.27, 0.27, 0.79]) box(nook.x + 0.04, 2.32, nook.z + z, 0.10, 2.77, 0.048, panel)
   for (const y of [0.96, 1.87, 2.78, 3.69]) box(nook.x + 0.045, y, nook.z, 0.11, 0.045, 1.60, panel)
@@ -492,23 +568,11 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   nookLight.position.set(-7.39, 3.13, 7.45)
   nookLight.target.position.set(-4.75, 0.45, 7.64)
   scene.add(nookLight, nookLight.target)
-  box(-6.58, 0.82, 7.50, 1.12, 0.10, 1.41, panel, 'solid')
-  box(-6.58, 0.883, 7.50, 1.18, 0.035, 1.46, edge)
-  for (const x of [-6.99, -6.18]) for (const z of [6.96, 8.04]) {
-    box(x, 0.403, z, 0.10, 0.79, 0.095, oak)
-    box(x, 0.11, z, 0.125, 0.06, 0.12, panel)
-  }
-  box(-6.22, 0.821, 7.50, 0.11, 0.17, 1.14, oak)
-  for (const [index, material] of [spines[2], spines[0], leather].entries()) {
-    const y = 0.911 + index * 0.072
-    box(-6.69, y, 7.10, 0.35 - index * 0.025, 0.062, 0.39 - index * 0.024, material)
-    box(-6.518 - index * 0.012, y, 7.10, 0.012, 0.041, 0.35 - index * 0.024, paper)
-  }
-  box(-6.55, 0.905, 7.79, 0.36, 0.003, 0.29, paper, undefined, -0.14)
-  box(-6.65, 1.09, 7.79, 0.05, 0.33, 0.05, brass)
-  box(-6.65, 1.22, 7.79, 0.055, 0.18, 0.05, flame)
-  box(-5.48, 0.46, 7.57, 0.57, 0.09, 0.57, leather, 'solid')
-  for (const x of [-5.68, -5.28]) for (const z of [7.37, 7.77]) box(x, 0.23, z, 0.07, 0.46, 0.07, oak)
+  nookLight.castShadow = true
+  nookLight.shadow.mapSize.set(1024, 1024)
+  nookLight.shadow.normalBias = 0.012
+  nookLight.shadow.autoUpdate = false
+  nookLight.shadow.needsUpdate = true
 
   const readingLight = new THREE.SpotLight(0xf9e0ba, 590, 17, 0.48, 0.48, 2)
   readingLight.position.set(-7, 6.3, 3.7)
@@ -527,33 +591,37 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     [0.10, 0.75], [0.10, 0.95], [0, 0.95],
   ].map(([radius, y]) => new THREE.Vector2(radius, y))
   const legGeometry = new THREE.LatheGeometry(legProfile, 24)
-  for (const x of [-2.43, 2.43]) {
+  const globeX = -6.32
+  const globeZ = nook.z
+  for (const [x, tableZ] of [[-2.43, 0.4], [globeX, globeZ]]) {
     for (const dx of [-0.59, 0.59]) {
       for (const dz of [-0.37, 0.37]) {
         const leg = new THREE.Mesh(legGeometry, panel)
-        leg.position.set(x + dx, 0, 0.4 + dz)
+        leg.position.set(x + dx, 0, tableZ + dz)
         leg.castShadow = true
         leg.receiveShadow = true
         scene.add(leg)
       }
     }
-    box(x, 0.95, 0.4, 1.35, 0.22, 0.86, oak, 'solid')
-    box(x, 1.056, 0.4, 1.52, 0.065, 1.03, panel, 'solid')
-    box(x, 1.101, 0.4, 1.58, 0.037, 1.09, edge, 'solid')
-    box(x, 1.128, 0.4, 1.61, 0.024, 1.13, panel, 'solid')
-    box(x, 0.95, 0.851, 1.29, 0.085, 0.031, edge)
+    box(x, 0.95, tableZ, 1.35, 0.22, 0.86, oak, 'solid')
+    box(x, 1.056, tableZ, 1.52, 0.065, 1.03, panel, 'solid')
+    box(x, 1.101, tableZ, 1.58, 0.037, 1.09, edge, 'solid')
+    box(x, 1.128, tableZ, 1.61, 0.024, 1.13, panel, 'solid')
+    box(x, 0.95, tableZ + 0.451, 1.29, 0.085, 0.031, edge)
     const handle = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.008, 8, 20), brass)
-    handle.position.set(x, 0.935, 0.88)
+    handle.position.set(x, 0.935, tableZ + 0.48)
     scene.add(handle)
   }
 
-  for (const [x, id] of [[-2.43, 'catalog-book'], [2.43, 'orientation-globe']] as const) {
-    const z = 0.4
+  for (const [x, id] of [[-2.43, 'catalog-book'], [globeX, 'orientation-globe']] as const) {
+    const z = id === 'catalog-book' ? 0.4 : globeZ
     box(x, 1.16, z, 1.10, 0.035, 0.89, rug)
-    lamp(x, 2.54, z - 0.59, 22)
-    const stemBottom = 2.67
-    const stemTop = upper.height - 0.24
-    box(x, (stemTop + stemBottom) / 2, z - 0.59, 0.05, stemTop - stemBottom, 0.05, iron)
+    if (id === 'catalog-book') {
+      lamp(x, 2.54, z - 0.59, 22)
+      const stemBottom = 2.67
+      const stemTop = upper.height - 0.24
+      box(x, (stemTop + stemBottom) / 2, z - 0.59, 0.05, stemTop - stemBottom, 0.05, iron)
+    }
     if (id === 'catalog-book') {
       box(x, 1.21, z, 0.69, 0.045, 0.56, leather, id)
       box(x, 1.28, z, 0.63, 0.11, 0.51, paper, id)
@@ -563,8 +631,12 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
       }
       exhibits[id] = new THREE.Vector3(x, 1.32, z)
     } else {
-      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.32, 64, 48), mat(0xffe9c7, mapOfGlobe))
-      globe.position.set(x, 1.61, z)
+      const varnish = new THREE.MeshPhysicalMaterial({map: mapOfGlobe, color: 0xf3d2a0,
+        roughness: 0.53, clearcoat: 0.28, clearcoatRoughness: 0.35})
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.38, 96, 64), varnish)
+      globe.name = 'archive-globe-sphere'
+      globe.rotation.z = 0.41
+      globe.position.set(x, 1.79, z)
       globe.rotation.y = Math.PI * 0.12
       globe.castShadow = true
       globe.receiveShadow = true
@@ -574,17 +646,32 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
       exhibits[id] = globe.position.clone()
       const rings = [0, Math.PI / 2]
       for (const tilt of rings) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.337, 0.009, 8, 48), brass)
-        ring.rotation.set(tilt, tilt / 2, 0.25)
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.405, 0.012, 12, 96), brass)
+        ring.rotation.set(tilt, tilt / 2, 0.41)
+        ring.castShadow = true
         ring.position.copy(globe.position)
         ring.userData.exhibitId = id
         scene.add(ring)
         solids.push(ring)
       }
+      // Fine divisions on the stationary horizon circle.
+      for (let i = 0; i < 120; i++) {
+        const angle = i * Math.PI / 60
+        box(x + 0.405 * Math.sin(angle), globe.position.y + 0.011,
+          z + 0.405 * Math.cos(angle), 0.003, 0.003, i % 5 ? 0.010 : 0.023, iron, undefined, angle)
+      }
+      for (let i = 0; i < 3; i++) {
+        const y = 1.15 + i * 0.052
+        const turn = 0.12 - i * 0.09
+        const cover = spines[(i + 1) % spines.length]
+        for (const dy of [0, 0.045]) box(x + 0.57, y + dy, z + 0.10, 0.34, 0.009, 0.43, cover, undefined, turn)
+        box(x + 0.57, y + 0.022, z + 0.10, 0.325, 0.041, 0.412, paper, undefined, turn)
+      }
       const stand = new THREE.Mesh(new THREE.LatheGeometry([
         [0, 0], [0.18, 0], [0.18, 0.026], [0.152, 0.042], [0.104, 0.055],
         [0.066, 0.095], [0.066, 0.143], [0.115, 0.16], [0.115, 0.175], [0, 0.175],
       ].map(([radius, y]) => new THREE.Vector2(radius, y)), 40), brass)
+      stand.scale.y = 1.40
       stand.position.set(x, 1.171, z)
       stand.userData.exhibitId = id
       stand.castShadow = true

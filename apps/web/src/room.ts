@@ -231,13 +231,18 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: Wo
         shot.position.set(object.x + 0.34, 1.68, object.z - 2)
         shot.lookAt(object)
       } else if (id === 'orientation-globe') {
-        shot.position.set(object.x + 0.44, object.y + 0.27, object.z + 1.55)
+        shot.position.set(object.x + 1.27, object.y + 0.22, object.z + 0.75)
         shot.lookAt(object.x, object.y - 0.24, object.z)
       } else {
         shot.position.set(object.x + 0.14, object.y + 0.78, object.z + 1.37)
         shot.lookAt(object.x, object.y - 0.30, object.z)
       }
       animateCamera(shot.position, shot.quaternion)
+    },
+    rotateGlobe(direction: number) {
+      const sphere = scene.getObjectByName('archive-globe-sphere')
+      if (sphere) sphere.rotateY(direction * Math.PI / 8)
+      render()
     },
     setBookPage(page: number) {
       cancelAnimationFrame(pageFrame)

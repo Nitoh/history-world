@@ -442,6 +442,10 @@ onBeforeUnmount(() => {
           </template>
           <template v-else>
             <p>{{ selected.description }}</p>
+            <div v-if="ready && selected.id === 'orientation-globe'" class="dialog-actions">
+              <button @click="room?.rotateGlobe(-1)">Nach links drehen</button>
+              <button @click="room?.rotateGlobe(1)">Nach rechts drehen</button>
+            </div>
             <ul v-if="related.length">
               <li v-for="entry in related" :key="entry.id">
                 <button class="page-link" @click="readEntry(entry)">{{ entry.title }}</button>
