@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { createRoom } from '../room'
 import { buildMarket, stations } from './luebeck-market'
 
-defineProps<{ setting: string; settingNote: string }>()
+defineProps<{ setting: string; settingNote: string; context: string }>()
 
 const host = ref<HTMLElement>()
 const active = ref(false)
@@ -73,10 +73,11 @@ onBeforeUnmount(() => world?.dispose())
     <div class="market-caption">
       <h2>Markt in Lübeck</h2>
       <p>{{ setting }}</p>
-      <small>{{ settingNote }}</small>
+      <small v-if="!active">{{ settingNote }}</small>
+      <p v-if="!active && context" class="context">{{ context }}</p>
       <p v-if="unavailable">Der 3D-Schauplatz konnte auf diesem Gerät nicht geladen werden.</p>
       <button v-else-if="!active" class="primary" @click="start">Markt erkunden</button>
-      <span v-if="active && !touch" class="market-controls">WASD · Maus · E zum Untersuchen · R zurück</span>
+      <span v-if="active && !touch" class="market-controls">WASD · Maus · E zum Ansprechen oder Untersuchen · R zurück</span>
     </div>
     <div v-if="active" class="aim" :class="{ 'has-target': focused }" aria-hidden="true">+</div>
     <div v-if="active && focused" class="target" role="status">{{ focused.title }}{{ touch ? '' : ' · E' }}</div>
@@ -91,7 +92,7 @@ onBeforeUnmount(() => world?.dispose())
           @pointerdown.prevent="hold($event, key)" @pointerup="world?.setMovement(key, false)"
           @pointercancel="world?.setMovement(key, false)" @lostpointercapture="world?.setMovement(key, false)">{{ icon }}</button>
       </div>
-      <button class="primary touch-inspect" :disabled="!focused" @click="world?.inspect()">Untersuchen</button>
+      <button class="primary touch-inspect" :disabled="!focused" @click="world?.inspect()">{{ target && ['clothier','fishmonger','porter','shopper','journeyman'].includes(target) ? 'Ansprechen' : 'Untersuchen' }}</button>
     </div>
   </div>
 </template>
@@ -109,6 +110,7 @@ onBeforeUnmount(() => world?.dispose())
 .market-caption { top: 0.8rem; left: 0.8rem; width: min(30rem, calc(100% - 2rem)); }
 .market-caption h2 { font-size: 1.5rem; }
 .market-caption p, .market-station p { margin-block: 0.35rem; }
+.market-caption .context { font-size: 0.87rem; line-height: 1.4; }
 .market-caption small, .market-controls { display: block; margin-bottom: 0.4rem; }
 .market-station { bottom: 1rem; left: 50%; transform: translateX(-50%); width: min(27rem, calc(100% - 2rem)); }
 @media (max-width: 800px) {

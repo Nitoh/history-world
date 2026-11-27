@@ -11,7 +11,8 @@
       "title": "Lübeck · Ein Vormittag auf dem Markt",
       "status": "available",
       "setting": "16. Juni 1400 · gegen 09:00 Uhr Ortszeit · Markt in Lübeck, nahe Rathaus und St. Marien",
-      "settingNote": "Datum im julianischen Kalender und Uhrzeit sind für die Rekonstruktion gewählt. Die Uhrzeit ist eine moderne Orientierung für den Vormittag."
+      "settingNote": "Datum im julianischen Kalender und Uhrzeit sind für die Rekonstruktion gewählt. Die Uhrzeit ist eine moderne Orientierung für den Vormittag.",
+      "context": "Warum Lübeck um 1400? Markt, Rathaus und St. Marien lagen dicht beieinander. Von hier aus lässt sich zeigen, wie sich Fernhandel, städtische Politik und Religion im Alltag einer Hansestadt begegneten. Die Stadt hatte 1358 eine große hansische Tagfahrt ausgerichtet. Der Frieden von Stralsund sicherte 1370 wichtige Handelsprivilegien im Norden."
     }
   ],
   "exhibits": [
@@ -39,7 +40,7 @@
       "id": "mittelalter-in-deutschland",
       "title": "Das Mittelalter im heutigen Deutschland",
       "question": "Wie lebten Menschen im Mittelalter im Gebiet des heutigen Deutschlands?",
-      "answer": "Das Mittelalter umfasst ungefähr die Zeit von 500 bis 1500. In diesem langen Zeitraum änderten sich Grenzen, Herrschaft und Alltag erheblich. Ein Deutschland mit den heutigen Grenzen gab es damals nicht. Aus dem östlichen Teil des Frankenreichs entwickelte sich eine politische Ordnung, die später als Heiliges Römisches Reich bezeichnet wurde. Darin hatten neben dem König oder Kaiser auch Fürsten, Bischöfe und manche Städte eigene Rechte.\n\nViele Menschen lebten auf dem Land und arbeiteten in der Landwirtschaft. In Städten kamen Handel und spezialisierte Handwerke hinzu. Märkte versorgten die Bewohner und verbanden das Umland mit der Stadt. Zugang zu politischer Macht und wirtschaftlichen Möglichkeiten hing von Rechtsstellung, Besitz, Herkunft und Geschlecht ab. Kirchen und Klöster prägten den Alltag und vielerorts auch die Zeitordnung.\n\nEin Beispiel aus dem Spätmittelalter ist Lübeck. Seit 1226 war es reichsunmittelbar, also direkt dem König beziehungsweise dem Reich zugeordnet. Rathaus, Markt und die Kirche St. Marien lagen dicht beieinander. Über die Hanse war Lübeck mit anderen Handelsorten verbunden. Tuchplomben aus Lübecker Ausgrabungen bezeugen den Handel mit Stoffen. Fisch und Salz gehörten ebenfalls zu den wichtigen Handelswaren.\n\nDie Szene führt dich auf den Lübecker Markt am 16. Juni 1400 gegen 09:00 Uhr Ortszeit. Beobachte, wo Waren angeboten werden und wie nahe Markt, Rathaus und Kirche beieinanderliegen. Lübeck zeigt einen Ausschnitt aus dem städtischen Leben im Norden. Die Lebenswelt in einem Dorf oder einer Stadt im Süden konnte ganz anders aussehen.",
+      "answer": "Das Mittelalter umfasst ungefähr die Zeit von 500 bis 1500. In diesem langen Zeitraum änderten sich Grenzen, Herrschaft und Alltag erheblich. Ein Deutschland mit den heutigen Grenzen gab es damals nicht. Aus dem östlichen Teil des Frankenreichs entwickelte sich eine politische Ordnung, die später als Heiliges Römisches Reich bezeichnet wurde. Darin hatten neben dem König oder Kaiser auch Fürsten, Bischöfe und manche Städte eigene Rechte.\n\nViele Menschen lebten auf dem Land und arbeiteten in der Landwirtschaft. In Städten kamen Handel und spezialisierte Handwerke hinzu. Märkte versorgten die Bewohner und verbanden das Umland mit der Stadt. Zugang zu politischer Macht und wirtschaftlichen Möglichkeiten hing von Rechtsstellung, Besitz, Herkunft und Geschlecht ab. Kirchen und Klöster prägten den Alltag und vielerorts auch die Zeitordnung.\n\nEin Beispiel aus dem Spätmittelalter ist Lübeck. Seit 1226 war es reichsunmittelbar, also direkt dem König beziehungsweise dem Reich zugeordnet. Rathaus, Markt und die Kirche St. Marien lagen dicht beieinander. Über die Hanse war Lübeck mit anderen Handelsorten verbunden. Tuchplomben aus Lübecker Ausgrabungen bezeugen den Handel mit Stoffen. Fisch und Salz gehörten ebenfalls zu den wichtigen Handelswaren.\n\nDie Szene führt dich auf den Lübecker Markt am 16. Juni 1400 gegen 09:00 Uhr Ortszeit. Beobachte, wo Waren angeboten werden und wie nahe Markt, Rathaus und Kirche beieinanderliegen. Lübeck ist dafür besonders geeignet: 1358 fand hier eine frühe große Tagfahrt der Hansestädte statt. Der Frieden von Stralsund sicherte 1370 wichtige hansische Handelsprivilegien. Um 1400 waren die Handelsbeziehungen und die Nähe von Markt, Rathaus und St. Marien längst Teil des Stadtlebens. Lübeck zeigt einen Ausschnitt aus dem städtischen Leben im Norden. Die Lebenswelt in einem Dorf oder einer Stadt im Süden konnte ganz anders aussehen.",
       "place": "Gebiet des heutigen Deutschlands · Schauplatz Lübeck",
       "period": "ca. 500–1500 · Szene um 1400",
       "publishedAt": "2026-11-27",
@@ -74,6 +75,11 @@
           "title": "Europäisches Hansemuseum – Die Hanse",
           "locator": "Dauerausstellung zu Handel, Salz und Stockfisch",
           "url": "https://www.hansemuseum.eu/ausstellung/dauerausstellung-die-hanse/"
+        },
+        {
+          "title": "Hansestadt Lübeck – Königin der Hanse",
+          "locator": "Hansetage, Frieden von Stralsund und Handel",
+          "url": "https://standesamt.luebeck.de/de/stadtleben/tourismus/luebeck/geschichte/luebeck-als-koenigin-der-hanse.html"
         }
       ],
       "sceneIds": [

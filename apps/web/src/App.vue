@@ -355,7 +355,7 @@ onBeforeUnmount(() => {
       </div>
       <section v-if="immersion" class="scene-view" aria-label="Historischer Schauplatz">
         <button ref="sceneExit" class="primary scene-return" @click="returnFromScene">Zur Archivhalle</button>
-        <component :is="immersion" :setting="sceneDetails?.setting ?? ''" :setting-note="sceneDetails?.settingNote ?? ''" />
+        <component :is="immersion" :setting="sceneDetails?.setting ?? ''" :setting-note="sceneDetails?.settingNote ?? ''" :context="sceneDetails?.context ?? ''" />
       </section>
 
       <dialog ref="exhibitDialog" :class="{ 'exhibit-focus': ready }" aria-labelledby="exhibit-title"

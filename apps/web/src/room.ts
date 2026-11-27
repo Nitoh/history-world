@@ -9,7 +9,7 @@ interface RoomEvents {
   error: () => void
 }
 
-export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: typeof buildHall = buildHall) {
+export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: (...args: Parameters<typeof buildHall>) => ReturnType<typeof buildHall> & { tick?: (delta: number, viewer: THREE.Vector3) => void } = buildHall) {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(65, 1, 0.05, 65)
@@ -24,7 +24,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: ty
   const controls = new PointerLockControls(camera, canvas)
   let disposed = false
   const render = () => { if (!disposed) renderer.render(scene, camera) }
-  const { solids, obstacles, surfaces, exhibits, displayBook } =
+  const { solids, obstacles, surfaces, exhibits, displayBook, tick } =
     buildWorld(scene, renderer.capabilities.getMaxAnisotropy(), render)
   scene.updateMatrixWorld(true)
   const eyeHeight = 1.64
@@ -160,6 +160,10 @@ export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: ty
     move(right * speed, forward * speed)
     const eyeOffset = ground + eyeHeight - camera.position.y
     camera.position.y += Math.abs(eyeOffset) < 0.004 ? eyeOffset : eyeOffset * (1 - Math.exp(-22 * delta))
+    if (tick) {
+      tick(delta, camera.position)
+      scene.updateMatrixWorld()
+    }
     camera.updateMatrixWorld()
     ray.setFromCamera(center, camera)
     const hit = ray.intersectObjects(rayObjects, false)[0]

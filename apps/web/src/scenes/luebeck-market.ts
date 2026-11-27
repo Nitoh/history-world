@@ -1,60 +1,48 @@
 import * as THREE from 'three'
+import brickColor from '../textures/market-brick-diff.webp'
+import brickNormal from '../textures/market-brick-nor_gl.webp'
+import pavingColor from '../textures/market-paving-diff.webp'
+import pavingNormal from '../textures/market-paving-nor_gl.webp'
+import timberColor from '../textures/wood.webp'
+import timberNormal from '../textures/wood-normal.webp'
+import { createMarketPeople } from './market-people'
 
 const stations = {
   cloth: { title: 'Tuch und Gewandhaus', text: 'Tuchplomben aus Lübecker Grabungen belegen den Handel mit Stoffen. Das Gewandhaus der Gewandschneider stand am Markt und wurde Teil des Rathauses.' },
   fish: { title: 'Fisch und Salz', text: 'Salz machte Fisch länger haltbar. Lübeck war in den Ostseehandel mit Fisch eingebunden. Die ausgestellten Fässer und Körbe veranschaulichen das, ihre genaue Anordnung ist frei ergänzt.' },
+  clothier: { title: 'Tuchhändlerin am Stand', text: 'Ich zeige dir verschieden dichte Gewebe. Händler und Käufer konnten Herkunft und Herkunftssiegel eines Tuchs prüfen. Die Figur und ihre Worte sind für die Szene erfunden.' },
+  fishmonger: { title: 'Fischverkäufer am Stand', text: 'Mit Salz hält der Fang länger. Über die Ostsee gelangte unter anderem gesalzener Hering nach Lübeck. Die Figur und ihre Worte sind für die Szene erfunden.' },
+  porter: { title: 'Lastenträger auf dem Markt', text: 'Waren mussten zwischen Schiff, Speicher und Markt bewegt werden. Dieser Lastenträger ist eine erfundene Figur, die diese Arbeit veranschaulicht.' },
+  shopper: { title: 'Käuferin aus der Stadt', text: 'Regionale Märkte verbanden Stadt und Umland. Die Käuferin und ihr Weg sind für die Szene erfunden.' },
+  journeyman: { title: 'Handwerksgeselle', text: 'Handwerk prägte die mittelalterliche Stadt. Der Geselle und sein Weg dienen der Veranschaulichung.' },
   council: { title: 'Rathaus und St. Marien', text: 'Markt, Rathaus und St. Marien bildeten ein räumlich enges Zentrum von Handel, städtischer Herrschaft und Religion. Die Fassaden und Sichtachsen sind für diese Szene vereinfacht.' },
 } as const
 
 export { stations }
 
-export function buildMarket(scene: THREE.Scene, anisotropy: number) {
+export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () => void) {
   const solids: THREE.Mesh[] = []
   const obstacles: THREE.Box3[] = []
   const block = new THREE.BoxGeometry()
-  let seed = 1400
-  function random() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-  function masonry(paving: boolean) {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 512
-    const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = paving ? '#5b5245' : '#7e6e60'
-    ctx.fillRect(0, 0, 512, 512)
-    const rows = paving ? 12 : 16
-    const height = 512 / rows
-    const width = paving ? 64 : 85.34
-    for (let row = 0; row < rows; row++) {
-      for (let col = -1; col < 8; col++) {
-        const shade = random() * 23
-        ctx.fillStyle = paving
-          ? `rgb(${89 + shade} ${81 + shade} ${69 + shade})`
-          : `rgb(${126 + shade} ${61 + shade} ${43 + shade * 0.8})`
-        const x = col * width + (row % 2) * width / 2
-        const y = row * height
-        ctx.beginPath()
-        ctx.roundRect(x + 2, y + 1, width - 4, height - 3, paving ? 6 : 1)
-        ctx.fill()
-      }
-    }
-    for (let index = 0; index < 13500; index++) {
-      ctx.fillStyle = index % 2 ? '#eac39a28' : '#21191229'
-      ctx.fillRect(random() * 512, random() * 512, 0.5 + random() * 4, 0.7 + random() * 2)
-    }
-    const map = new THREE.CanvasTexture(canvas)
-    map.colorSpace = THREE.SRGBColorSpace
+  function texture(url: string, repeatX: number, repeatY: number, color: boolean) {
+    const map = new THREE.TextureLoader().load(url, redraw)
+    map.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace
     map.wrapS = map.wrapT = THREE.RepeatWrapping
-    map.repeat.set(paving ? 13 : 2, paving ? 16 : 3)
+    map.repeat.set(repeatX, repeatY)
     map.anisotropy = anisotropy
     return map
   }
-
-  const surface = (color: number, map?: THREE.Texture) => new THREE.MeshStandardMaterial({ color, map, roughness: 0.92 })
-  const brick = surface(0xf3e3d6, masonry(false))
-  const cobble = surface(0xcfc2ad, masonry(true))
-  const oak = surface(0x674936)
+  const surface = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.87 })
+  function material(color: number, colorUrl: string, normalUrl: string, x: number, y: number, relief: number) {
+    const result = surface(color)
+    result.map = texture(colorUrl, x, y, true)
+    result.normalMap = texture(normalUrl, x, y, false)
+    result.normalScale.setScalar(relief)
+    return result
+  }
+  const brick = material(0xdcc1a9, brickColor, brickNormal, 2, 3, 0.74)
+  const cobble = material(0xc6b7a2, pavingColor, pavingNormal, 19, 21, 0.8)
+  const oak = material(0xc7a488, timberColor, timberNormal, 1, 1, 0.47)
   const plaster = surface(0xcbbc92)
   const dark = surface(0x392c21)
   const roof = surface(0x703e34)
@@ -62,7 +50,6 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number) {
   const stone = surface(0xb3a58e)
   const canvasCloth = [0x9b6549, 0xc0a77e, 0x677468].map(color => surface(color))
   const garments = [0x4d5148, 0x805149, 0x65644a, 0x9a8067].map(color => surface(color))
-  const skin = surface(0xb98c70)
 
   function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) {
     const object = new THREE.Mesh(geometry, material)
@@ -87,10 +74,10 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number) {
   }
 
   scene.background = new THREE.Color(0xc4d4dc)
-  scene.fog = new THREE.Fog(0xc4d4dc, 24, 64)
-  box(0, -0.12, 0, 34, 0.24, 38, cobble)
-  scene.add(new THREE.HemisphereLight(0xdbe8f3, 0xb8a083, 1.65))
-  const sun = new THREE.DirectionalLight(0xffdfad, 2.5)
+  scene.fog = new THREE.Fog(0xc4d4dc, 32, 65)
+  box(0, -0.12, 1, 38, 0.24, 46, cobble)
+  scene.add(new THREE.HemisphereLight(0xe7eff9, 0x978c7c, 1.55))
+  const sun = new THREE.DirectionalLight(0xffe5bc, 2.32)
   sun.position.set(-18, 22, 13)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -132,7 +119,7 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number) {
   for (const side of [-1, 1]) {
     for (let z = -6; z <= 14; z += 4) {
       box(side * 15, 2.9, z, 3.65, 5.8, 3.72, brick, true)
-      const gable = section([[-1.86, 0], [1.86, 0], [0, 1.75]], 3.65, roof, side * 16.83, 5.8, z)
+      const gable = section([[-1.86, 0], [1.86, 0], [0, 1.75]], 3.65, roof, side * 15 - 1.825, 5.8, z)
       gable.rotation.y = Math.PI / 2
       for (const dz of [-0.92, 0.72]) box(side * 13.12, 3.68, z + dz, 0.12, 0.99, 0.65, dark)
     }
@@ -152,6 +139,30 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number) {
     box(x, 3.2, -8.73, 0.58, 0.90, 0.14, dark)
     box(x, 5.29, -8.93, 1.1, 1.17, 0.28, brick)
   }
+
+  for (const [index, x] of [-14, -10.2, -6.38, 6.38, 10.2, 14].entries()) {
+    house(x, 22.4 + (index % 2) * 0.12, 3.8, 5.25 + (index % 3) * 0.54, index % 2 === 1)
+  }
+  // The rear lane has a visible town gate; its closed leaves are the boundary.
+  box(0, 3.50, 20.7, 9.08, 1.72, 2.1, brick)
+  for (const x of [-3.56, 3.56]) {
+    box(x, 2.53, 20.7, 2.01, 5.06, 2.45, brick, true)
+    box(x, 5.25, 20.7, 2.34, 0.42, 2.68, stone)
+  }
+  for (const side of [-1, 1]) {
+    box(side * 1.37, 1.50, 20.24, 2.75, 3.0, 0.32, oak, true)
+    for (const y of [0.57, 1.63, 2.66]) box(side * 1.37, y, 20.016, 2.74, 0.14, 0.08, dark)
+    for (const offset of [-0.88, -0.43, 0.02, 0.47, 0.92]) box(side * 1.37 + offset, 1.51, 20.031, 0.025, 2.95, 0.025, dark)
+  }
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 3.8
+    house(x, -17.1 - (Math.abs(i) % 2) * 2.6, 3.6, 5.1 + Math.abs(i % 3), i % 2 === 0)
+  }
+  // Short returns close sightlines down the outermost alleys.
+  for (const side of [-1, 1]) {
+    for (const z of [-15, 18.05]) box(side * 15, 2.55, z, 3.68, 5.1, 4.7, brick, true)
+  }
+  box(0, 2.65, -15.2, 27, 5.3, 0.8, brick, true)
 
   const caskGeometry = new THREE.LatheGeometry([
     [0.27, 0], [0.31, 0.055], [0.35, 0.31], [0.35, 0.44], [0.28, 0.70],
@@ -190,27 +201,13 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number) {
   barrel(8, 5.35)
   barrel(8.65, 5.45)
 
-  function person(x: number, z: number, index: number) {
-    const coat = garments[index % garments.length]
-    const tunic = mesh(new THREE.CylinderGeometry(0.2, 0.31, 0.76, 12), coat, x, 0.91, z)
-    tunic.rotation.y = index * 0.7
-    for (const dx of [-0.13, 0.13]) {
-      box(x + dx, 0.27, z, 0.15, 0.54, 0.15, dark)
-      box(x + dx, 0.075, z + 0.05, 0.17, 0.15, 0.27, oak)
-      mesh(new THREE.CapsuleGeometry(0.068, 0.28, 3, 8), coat, x + dx * 1.92, 0.92, z).rotation.z = -dx * 2
-    }
-    box(x, 0.93, z, 0.44, 0.047, 0.39, dark)
-    mesh(new THREE.SphereGeometry(0.124, 14, 10), skin, x, 1.4, z)
-    mesh(new THREE.SphereGeometry(0.136, 14, 8, 0, Math.PI * 2, 0, 1.52), coat, x, 1.438, z)
-  }
-  for (const [index, [x, z]] of [[-4.8, 4.65], [5.05, 4.35], [-6.3, -2], [6, -2], [1.55, 1.0], [-2.25, -4.0]].entries()) {
-    person(x, z, index)
-  }
+  const tick = createMarketPeople(scene, solids, obstacles, garments, dark, oak)
 
   return {
     solids, obstacles,
-    surfaces: [{ x: 0, z: 0, width: 25.6, depth: 33.8, height: 0 }],
+    surfaces: [{ x: 0, z: 0, width: 27.4, depth: 42.4, height: 0 }],
     exhibits: {} as Record<string, THREE.Vector3>,
     displayBook() {},
+    tick,
   }
 }

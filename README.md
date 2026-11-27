@@ -132,3 +132,10 @@ vollständig unter der Decke.
 Der Kellerabgang neben dem Eingang ist als sichtbare Treppe mit Gitter
 umgesetzt. Für die Freischaltung den Gitter-Kollisionskörper entfernen, die
 Stufen als begehbare Flächen registrieren und an eine Kellerebene anschließen.
+
+Für den Lübecker Markt werden die Oberflächen
+[Medieval Red Brick von Rob Tuytel](https://polyhaven.com/a/medieval_red_brick)
+und [Stone Floor von Dimitrios Savva](https://polyhaven.com/a/stone_floor)
+unter CC0 verwendet. Farb- und Normaltexturen sind als WebP komprimiert.
+Die modellierten Figuren sind fiktiv. Ihre Bewegungen und Gesprächstexte
+veranschaulichen Rollen auf dem Markt, ohne konkrete Personen zu rekonstruieren.
