@@ -2,7 +2,7 @@
 
 Ein begehbares Archiv für Fragen zur Geschichte. Die Archivhalle enthält ein
 Archivbuch und einen Orientierungsglobus. Beide erklären, wie die Sammlung
-wächst. Die Wissensübersicht startet mit null historischen Einträgen.
+wächst. Der erste historische Eintrag führt vom Archivbuch auf den Lübecker Markt um 1400.
 
 ## Lokal öffnen
 
@@ -110,8 +110,9 @@ Mit den Pfeiltasten und Enter lässt sich ein Werk öffnen. Leere Zeilen in
 der letzten Seite. Eine verknüpfte Szene mit Status `available` kann innerhalb
 der Halle geöffnet werden, sobald ihr Vue-Modul unter
 `apps/web/src/scenes/<szenen-id>.vue` vorhanden ist. Das Modul wird erst beim
-Öffnen geladen und beim Zurückkehren zum Buch abgebaut. Der Katalog enthält
-derzeit keine historischen Szenen oder Werke.
+Öffnen geladen und beim Zurückkehren zum Buch abgebaut. Der erste Schauplatz zeigt den Lübecker Markt um 1400. Datum und Uhrzeit sind
+gestalterisch gesetzt und werden im Buch und im Schauplatz gekennzeichnet.
+Mit der Schaltfläche »Zur Archivhalle« oder R gelangst du zur Buchseite zurück.
 
 Vollbild kann vor dem Betreten aktiviert werden. Wenn der Browser natives
 Vollbild nicht erlaubt, füllt die Halle das verfügbare Browserfenster. Auf

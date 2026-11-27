@@ -9,7 +9,7 @@ interface RoomEvents {
   error: () => void
 }
 
-export function createRoom(host: HTMLElement, events: RoomEvents) {
+export function createRoom(host: HTMLElement, events: RoomEvents, buildWorld: typeof buildHall = buildHall) {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(65, 1, 0.05, 65)
@@ -25,7 +25,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
   let disposed = false
   const render = () => { if (!disposed) renderer.render(scene, camera) }
   const { solids, obstacles, surfaces, exhibits, displayBook } =
-    buildHall(scene, renderer.capabilities.getMaxAnisotropy(), render)
+    buildWorld(scene, renderer.capabilities.getMaxAnisotropy(), render)
   scene.updateMatrixWorld(true)
   const eyeHeight = 1.64
   let ground = 0
@@ -324,7 +324,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       }
       for (const texture of textures) texture.dispose()
       scene.traverse(object => {
-        if (object instanceof THREE.SpotLight) object.shadow.dispose()
+        if (object instanceof THREE.SpotLight || object instanceof THREE.DirectionalLight) object.shadow.dispose()
       })
       renderer.dispose()
       canvas.remove()

@@ -24,6 +24,7 @@ const reading = ref<Entry>()
 const entryPage = ref(0)
 const viewCounts = ref(readViewCounts())
 const sceneViews = import.meta.glob<{ default: Component }>('./scenes/*.vue')
+const sceneDetails = computed(() => scenes.find(scene => scene.id === immersiveScene.value))
 const immersiveScene = ref<string>()
 
 const aimedAt = computed(() => target.value?.startsWith('shelf-')
@@ -135,6 +136,7 @@ async function enterScene(id: string) {
 }
 
 async function returnFromScene() {
+  if (!immersiveScene.value) return
   immersiveScene.value = undefined
   await nextTick()
   exhibitDialog.value?.showModal()
@@ -225,6 +227,11 @@ async function toggleFullscreen() {
 }
 
 function fallbackKeys(event: KeyboardEvent) {
+  if (immersiveScene.value && (event.code === 'KeyR' || (event.key === 'Escape' && !document.pointerLockElement))) {
+    event.preventDefault()
+    returnFromScene()
+    return
+  }
   if (event.key === 'Escape' && !event.defaultPrevented && expanded.value && !document.fullscreenElement &&
       !selected.value && !active.value) {
     expanded.value = false
@@ -346,9 +353,9 @@ onBeforeUnmount(() => {
         <button class="room-button touch-pause" @click="room?.pause()">Pause</button>
         <button class="primary touch-inspect" :disabled="!aimedAt" @click="room?.inspect()">Untersuchen</button>
       </div>
-      <section v-if="immersion" class="scene-view" aria-label="Historischer Schauplatz" @keydown.esc="returnFromScene">
-        <button ref="sceneExit" class="primary scene-return" @click="returnFromScene">Zum Buch zurück</button>
-        <component :is="immersion" />
+      <section v-if="immersion" class="scene-view" aria-label="Historischer Schauplatz">
+        <button ref="sceneExit" class="primary scene-return" @click="returnFromScene">Zur Archivhalle</button>
+        <component :is="immersion" :setting="sceneDetails?.setting ?? ''" :setting-note="sceneDetails?.settingNote ?? ''" />
       </section>
 
       <dialog ref="exhibitDialog" :class="{ 'exhibit-focus': ready }" aria-labelledby="exhibit-title"

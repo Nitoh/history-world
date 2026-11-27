@@ -93,9 +93,39 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   const rug = mat(0x60332d, clothMap)
   const rugBorder = mat(0xab8150, clothMap)
   const flame = new THREE.MeshBasicMaterial({ color: 0xffcf7e })
-  const glass = new THREE.MeshBasicMaterial({ color: 0xa6c3d1 })
   const blueGlass = new THREE.MeshBasicMaterial({ color: 0x799aaf })
   const spines = [0x873f30, 0x554c2e, 0x33504b, 0x8b7146, 0x543d45, 0x686056].map(color => mat(color, clothMap))
+  const spineFaces = spines.map((material, index) => {
+    const cover = document.createElement('canvas')
+    cover.width = 256
+    cover.height = 512
+    const context = cover.getContext('2d')!
+    context.fillStyle = '#' + material.color.getHexString()
+    context.fillRect(0, 0, 256, 512)
+    const patina = context.createLinearGradient(0, 0, 256, 0)
+    patina.addColorStop(0, '#140c0a99')
+    patina.addColorStop(0.38, '#e6bb7723')
+    patina.addColorStop(1, '#140c0a90')
+    context.fillStyle = patina
+    context.fillRect(0, 0, 256, 512)
+    context.strokeStyle = '#c3a66d'
+    context.lineWidth = 5
+    context.strokeRect(22, 49, 212, 414)
+    for (const y of [83, 106, 408, 431]) {
+      context.beginPath()
+      context.moveTo(32, y)
+      context.lineTo(224, y)
+      context.stroke()
+    }
+    context.fillStyle = '#e1c994'
+    context.textAlign = 'center'
+    context.font = 'bold 55px Georgia'
+    context.fillText(['I', 'II', 'III', 'IV', 'V', 'VI'][index], 128, 255)
+    const map = new THREE.CanvasTexture(cover)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.anisotropy = anisotropy
+    return mat(0xffffff, map)
+  })
 
   function box(x: number, y: number, z: number, width: number, height: number, depth: number,
     material: THREE.Material, role?: string, turn = 0) {
@@ -178,10 +208,11 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
         const width = 0.065 + random() * 0.12
         const height = 0.23 + random() * 0.15
         const front = x - side * (0.48 + random() * 0.1)
-        box(front, level + 0.04 + height / 2, cursor, 0.21, height, width, spines[Math.floor(random() * spines.length)])
-        for (const band of [0.22, 0.77]) {
-          if (random() > 0.35) box(front - side * 0.108, level + 0.04 + height * band, cursor, 0.012, 0.012, width * 0.8, brass)
-        }
+        const variant = Math.floor(random() * spines.length)
+        const y = level + 0.04 + height / 2
+        box(front, y, cursor, 0.21, height, width, spines[variant])
+        box(front - side * 0.106, y, cursor, 0.016, height, width * 0.96, spineFaces[variant])
+        box(front + side * 0.035, y + height / 2 - 0.002, cursor, 0.121, 0.014, width * 0.73, paper)
         cursor += width + random() * 0.049
       }
     }
@@ -353,8 +384,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
       scene.add(fanlight)
       arch(0.69, 0.55, 0.14, 0.14, x, 7.04 + addedClearance, z, stone, turn)
       for (const inset of [-0.55, 0, 0.55]) box(x - side * 0.055, 6.28 + addedClearance, z + inset, 0.045, 1.72, 0.035, iron)
-      for (const y of [5.43, 5.75, 6.35, 6.93, 7.13]) box(x - side * 0.065, y + addedClearance, z, 0.09, 0.038, 1.44, iron)
-      for (const inset of [-0.26, 0.26]) box(x - side * 0.025, 6.72 + addedClearance, z + inset, 0.02, 0.28, 0.33, glass)
+      for (const y of [5.43, 6.25, 7.04]) box(x - side * 0.076, y + addedClearance, z, 0.075, 0.058, 1.44, iron)
       box(x - side * 0.11, 5.36 + addedClearance, z, 0.22, 0.13, 1.57, stone)
     }
   }
@@ -471,7 +501,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   box(nook.x, 2.32, nook.z, 0.035, 2.75, 1.57, blueGlass)
   arch(0.79, 0.66, 0.15, 0.18, nook.x, 3.69, nook.z, stone, Math.PI / 2)
   for (const z of [-0.79, -0.27, 0.27, 0.79]) box(nook.x + 0.04, 2.32, nook.z + z, 0.10, 2.77, 0.048, panel)
-  for (const y of [0.96, 1.67, 2.33, 2.99, 3.69]) box(nook.x + 0.045, y, nook.z, 0.11, 0.045, 1.60, panel)
+  for (const y of [0.96, 1.87, 2.78, 3.69]) box(nook.x + 0.045, y, nook.z, 0.11, 0.045, 1.60, panel)
   box(nook.x + 0.08, 0.93, nook.z, 0.35, 0.11, 1.91, stone)
   const nookLight = new THREE.SpotLight(0xcad8ea, 180, 8.5, 0.63, 0.75, 2)
   nookLight.position.set(-7.39, 3.13, 7.45)
