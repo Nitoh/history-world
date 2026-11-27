@@ -99,7 +99,7 @@ onBeforeUnmount(() => { closeDialogue(); world?.dispose() })
       <span v-if="active && !touch" class="market-controls">WASD · Maus · E zum Ansprechen oder Untersuchen · R zurück</span>
     </div>
     <div v-if="active" class="aim" :class="{ 'has-target': focused }" aria-hidden="true">+</div>
-    <div v-if="active && focused" class="target" role="status">{{ focused.title }}{{ touch ? '' : ' · E' }}</div>
+    <div v-if="active && focused && target !== seen" class="target" role="status">{{ focused.title }}{{ touch ? '' : ' · E' }}</div>
     <aside v-if="selected" class="market-station" aria-live="polite">
       <strong>{{ selected.title }}</strong>
       <p>{{ selected.text }}</p>

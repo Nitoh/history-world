@@ -155,3 +155,17 @@ Die sichtbaren Torflügel und ihr Kollisionskörper markieren den reservierten
 Übergang zu einer künftigen Szene. Das Tor und seine beiden Wachen sind Teil
 der gestalterischen Rekonstruktion. Hinweise zu Figuren und Objekten schließen
 bei einem Abstand von mehr als 3,2 Metern oder nach 16 Sekunden.
+
+#### Bauteile für neue Schauplätze
+
+- `rendering/buildings.ts` erzeugt Häuser aus Maßen und Materialien und liefert
+  den Körper für die Kollisionsprüfung. Fenster- und Türöffnungen können auch
+  einzeln verwendet werden. Dachziegel werden als Instanzen gerendert,
+  feste Fassadendetails pro Material zusammengefasst. Marktgebäude und
+  Archivportale verwenden die Komponente.
+- `rendering/people.ts` erzeugt Menschen aus Erscheinungsprofil und Kleidung.
+  Sie liefert das Modell, einen Kontaktschatten und eine Funktion für die
+  Pose mit Knie- und Ellbogengelenken. Rollen, Dialoge, Wege und
+  Kollisionsregeln bleiben im Schauplatz.
+- `history-renderer.ts` ist die gemeinsame Laufzeit für Farbe, Auflösung,
+  Kantenglättung und Schatten. Das AgX-Tonemapping gilt in beiden Welten.

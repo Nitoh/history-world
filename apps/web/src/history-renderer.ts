@@ -6,8 +6,8 @@ export function createHistoryRenderer(host: HTMLElement, scene: THREE.Scene, cam
   let disposed = false
   const draw = () => { if (!disposed) renderer.render(scene, camera) }
   renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.2
+  renderer.toneMapping = THREE.AgXToneMapping
+  renderer.toneMappingExposure = 1.22
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   canvas.setAttribute('aria-hidden', 'true')

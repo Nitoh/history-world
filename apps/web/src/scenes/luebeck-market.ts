@@ -7,6 +7,7 @@ import timberColor from '../textures/wood.webp'
 import timberNormal from '../textures/wood-normal.webp'
 import { createMarketPeople } from './market-people'
 import { addMorningSky } from '../history-renderer'
+import { createBuildingRenderer } from '../rendering/buildings'
 
 const stations = {
   cloth: { title: 'Tuch und Gewandhaus', text: 'Tuchplomben aus Lübecker Grabungen belegen den Handel mit Stoffen. Das Gewandhaus der Gewandschneider stand am Markt und wurde Teil des Rathauses.' },
@@ -73,10 +74,7 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     if (collision || station) solids.push(object)
     return object
   }
-  function section(points: [number, number][], depth: number, material: THREE.Material, x: number, y: number, z: number) {
-    const shape = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b)))
-    return mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), material, x, y, z)
-  }
+
 
   scene.background = new THREE.Color(0xc4d4dc)
   scene.fog = new THREE.Fog(0xc4d4dc, 32, 65)
@@ -96,58 +94,25 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   const updateSky = addMorningSky(scene, sun.position)
   updateSky(0, new THREE.Vector3(0, 1.64, 12.6))
 
-  function house(x: number, z: number, width: number, height: number, timber = false) {
-    const half = width / 2
-    box(x, height / 2, z - 1.9, width, height, 3.8, timber ? plaster : brick, true)
-    section([[-half, 0], [half, 0], [0, 2]], 3.8, timber ? plaster : brick, x, height, z - 3.8)
-    for (const sign of [-1, 1]) {
-      const panel = box(x + sign * half / 2, height + 1.01, z - 1.9,
-        Math.hypot(half, 2) + 0.14, 0.13, 4.12, roof)
-      panel.rotation.z = -sign * Math.atan2(2, half)
-    }
-    if (timber) {
-      for (const dx of [-half + 0.12, 0, half - 0.12]) box(x + dx, height / 2, z + 0.035, 0.14, height, 0.10, oak)
-      for (const y of [0.22, height * 0.5, height - 0.06]) box(x, y, z + 0.05, width, 0.14, 0.10, oak)
-      for (const dx of [-half * 0.5, half * 0.5]) {
-        box(x + dx, height * 0.75, z + 0.055, 0.12, height * 0.56, 0.10, oak).rotation.z = dx > 0 ? -0.57 : 0.57
-      }
-    }
-    box(x, 0.98, z + 0.08, 0.83, 1.96, 0.10, dark)
-    box(x, 1.01, z + 0.15, 0.72, 1.94, 0.10, oak)
-    for (const dx of [-0.43, 0.43]) box(x + dx, 1.02, z + 0.17, 0.13, 2.08, 0.16, timber ? oak : stone)
-    box(x, 2.06, z + 0.16, 1, 0.15, 0.17, timber ? oak : stone)
-    box(x, height * 0.53, z + 0.13, width, 0.09, 0.15, oak)
-    box(x, height - 0.06, z + 0.15, width + 0.16, 0.13, 0.25, timber ? oak : stone)
-    box(x - half * 0.55, height + 0.92, z - 2.45, 0.4, 2.28, 0.53, brick)
-    box(x - half * 0.55, height + 2.10, z - 2.45, 0.5, 0.12, 0.65, stone)
-    box(x, height + 0.64, z + 0.085, 0.34, 0.47, 0.11, dark)
-    for (const dx of [-half * 0.5, half * 0.5]) {
-      box(x + dx, height * 0.72, z + 0.09, 0.57, 0.78, 0.10, dark)
-      box(x + dx, height * 0.72, z + 0.15, 0.035, 0.78, 0.03, oak)
-      box(x + dx, height * 0.72, z + 0.15, 0.56, 0.045, 0.03, oak)
-      box(x + dx, height * 0.72 - 0.42, z + 0.18, 0.73, 0.11, 0.19, stone)
-      for (const wing of [-1, 1]) {
-        box(x + dx + wing * 0.39, height * 0.72, z + 0.15, 0.19, 0.74, 0.045, oak).rotation.y = -wing * 0.18
-      }
-    }
+  const architecture = createBuildingRenderer({
+    masonry: brick, plaster, timber: oak, stone, tile: roof, recess: dark,
+  })
+  function house(x: number, z: number, width: number, height: number, timberFrame: boolean, angle: number, variation: number) {
+    const { object, collision } = architecture.house({ width, height, timberFrame, variation })
+    object.position.set(x, 0, z)
+    object.rotation.y = angle
+    scene.add(object)
+    object.updateMatrixWorld(true)
+    obstacles.push(new THREE.Box3().setFromObject(collision))
+    solids.push(collision)
   }
-
   for (const [index, x] of [-14.3, -10.7, -7.15, 8.3, 12.2, 15.4].entries()) {
-    house(x, -12 + (index % 2) * 0.38, 3.15, 4.8 + (index % 3) * 0.62, index % 2 === 0)
+    house(x, -12 + (index % 2) * 0.38, 3.15, 4.8 + (index % 3) * 0.62, index % 2 === 0, 0, index)
   }
   for (const side of [-1, 1]) {
     for (let z = -11; z <= 24; z += 4.9) {
-      const previous = scene.children.length
-      house(0, 0, 4.3, 5.2 + (Math.round(z) % 3 + 2) * 0.24, z < 0 || z > 12)
-      const frontage = new THREE.Group()
-      scene.add(frontage)
-      const pieces = scene.children.slice(previous, -1)
-      for (const part of pieces) frontage.add(part)
-      frontage.position.set(side * 16.8, 0, z)
-      frontage.rotation.y = -side * Math.PI / 2
-      frontage.updateMatrixWorld(true)
-      // Refresh the facade collision box after corner alignment.
-      obstacles.at(-1)!.setFromObject(pieces[0])
+      house(side * 16.8, z, 4.3, 5.2 + (Math.round(z) % 3 + 2) * 0.24,
+        z < 0 || z > 12, -side * Math.PI / 2, Math.round(z))
     }
   }
 
@@ -157,12 +122,13 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     box(x, 7.55, -16.65, 2.85, 15.1, 2.95, brick)
     const spire = mesh(new THREE.ConeGeometry(2.05, 6.4, 4), copper, x, 18.05, -16.65)
     spire.rotation.y = Math.PI / 4
-    box(x, 12.95, -15.12, 0.42, 2.33, 0.09, dark)
+    architecture.opening(scene, { x, bottom: 11.75, z: -15.15, width: 0.48, height: 2.30, pointed: true })
+    architecture.box(scene, stone, x, 14.97, -16.65, 2.99, 0.13, 3.09, 0.045)
   }
   box(0.4, 2.35, -10.5, 11.3, 4.7, 3.4, brick, true, 'council')
   for (const x of [-4.45, -2.15, 0.15, 2.45, 4.75]) {
-    section([[-0.76, 0], [0.76, 0], [0.76, 1.24], [0, 2.04], [-0.76, 1.24]], 0.14, dark, x, 0.015, -8.75)
-    box(x, 3.2, -8.73, 0.58, 0.90, 0.14, dark)
+    architecture.opening(scene, { x, bottom: 0.014, z: -8.75, width: 1.52, height: 2.04, pointed: true, door: true })
+    architecture.opening(scene, { x, bottom: 2.73, z: -8.75, width: 0.64, height: 0.96, pointed: true })
     box(x, 5.29, -8.93, 1.1, 1.17, 0.28, brick)
   }
 

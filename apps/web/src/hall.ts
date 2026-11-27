@@ -1,3 +1,4 @@
+import { createBuildingRenderer } from './rendering/buildings'
 import * as THREE from 'three'
 import { shelves, upperFloorHeight } from './shelves'
 import woodColor from './textures/wood.webp'
@@ -388,30 +389,14 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
       box(x - side * 0.11, 5.36 + addedClearance, z, 0.22, 0.13, 1.57, stone)
     }
   }
+  const architecture = createBuildingRenderer({
+    masonry: stone, plaster, timber: oak, stone, tile: panel, recess: panel,
+  })
   for (const x of [-2.8, 0, 2.8]) {
-    const spring = 2.42
-    box(x, spring / 2, -14.73, 1.9, spring, 0.16, panel, 'solid')
-    const door = new THREE.Shape()
-    door.moveTo(-0.91, 0)
-    door.lineTo(0.91, 0)
-    door.lineTo(0.91, spring)
-    door.absellipse(0, spring, 0.91, 0.47, 0, Math.PI, false)
-    door.closePath()
-    const doorLeaf = new THREE.Mesh(new THREE.ExtrudeGeometry(door, {
-      depth: 0.10, curveSegments: 38, bevelEnabled: true,
-      bevelThickness: 0.025, bevelSize: 0.021, bevelSegments: 3,
-    }), oak)
-    doorLeaf.position.set(x, 0.016, -14.65)
-    doorLeaf.receiveShadow = true
-    scene.add(doorLeaf)
-    for (const side of [-1, 1]) {
-      box(x + side * 1.01, 1.08, -14.54, 0.185, 2.16, 0.22, stone)
-      box(x + side * 1.01, 0.13, -14.51, 0.26, 0.26, 0.29, stone)
-      box(x + side * 0.46, 1.02, -14.5, 0.04, 2.0, 0.075, edge)
-    }
-    for (const y of [0.42, 1.95]) box(x, y, -14.48, 1.70, 0.07, 0.09, edge)
-    arch(0.91, 0.47, 0.18, 0.22, x, spring, -14.66, stone)
-    box(x + 0.54, 1.19, -14.36, 0.086, 0.11, 0.08, brass)
+    box(x, 1.44, -14.74, 1.93, 2.88, 0.18, panel, 'solid')
+    architecture.opening(scene, { x, bottom: 0.018, z: -14.61, width: 1.72, height: 2.99, door: true })
+    for (const y of [0.49, 1.91]) architecture.box(scene, edge, x, y, -14.55, 1.65, 0.062, 0.072, 0.016)
+    architecture.box(scene, brass, x + 0.41, 1.19, -14.47, 0.082, 0.105, 0.085, 0.019)
   }
 
   const gateId = 'basement-gate'
