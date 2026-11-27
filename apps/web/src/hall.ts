@@ -1,4 +1,9 @@
 import * as THREE from 'three'
+import woodColor from './textures/wood.webp'
+import woodRelief from './textures/wood-normal.webp'
+import floorColor from './textures/floor.webp'
+import floorRelief from './textures/floor-normal.webp'
+import globeColor from './textures/globe.webp'
 
 interface Surface {
   x: number
@@ -8,7 +13,7 @@ interface Surface {
   height: number
 }
 
-export function buildHall(scene: THREE.Scene) {
+export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => void) {
   const solids: THREE.Mesh[] = []
   const obstacles: THREE.Box3[] = []
   const exhibits: Record<string, THREE.Vector3> = {}
@@ -22,18 +27,16 @@ export function buildHall(scene: THREE.Scene) {
     return seed / 4294967296
   }
 
-  function texture(kind: 'wood' | 'stone' | 'rug') {
+  function texture(kind: 'stone' | 'rug') {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 256
     const ctx = canvas.getContext('2d')!
     const pixels = ctx.createImageData(256, 256)
     for (let y = 0; y < 256; y++) {
       for (let x = 0; x < 256; x++) {
-        const grain = kind === 'wood'
-          ? Math.sin(x * 0.8 + 2 * Math.sin(y * 0.023)) * 18 + Math.sin(x * 0.18 + y * 0.018) * 19
-          : kind === 'stone'
-            ? Math.sin(x * 0.06 + y * 0.042) * Math.sin(y * 0.075) * 17
-            : (x % 3 === 0 || y % 3 === 0 ? -34 : 2)
+        const grain = kind === 'stone'
+          ? Math.sin(x * 0.06 + y * 0.042) * Math.sin(y * 0.075) * 17
+          : (x % 3 === 0 || y % 3 === 0 ? -34 : 2)
         const brightness = 197 + grain - random() * 26
         const offset = (y * 256 + x) * 4
         pixels.data.set([brightness, brightness, brightness, 255], offset)
@@ -42,18 +45,37 @@ export function buildHall(scene: THREE.Scene) {
     ctx.putImageData(pixels, 0, 0)
     const result = new THREE.CanvasTexture(canvas)
     result.colorSpace = THREE.SRGBColorSpace
-    result.anisotropy = 4
+    result.anisotropy = anisotropy
     return result
   }
 
-  const woodMap = texture('wood')
+  function loadMap(url: string, color = true, repeatX = 1, repeatY = 1) {
+    const map = new THREE.TextureLoader().load(url, redraw)
+    map.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace
+    map.anisotropy = anisotropy
+    map.wrapS = map.wrapT = THREE.RepeatWrapping
+    map.repeat.set(repeatX, repeatY)
+    return map
+  }
+
+  const woodMap = loadMap(woodColor)
+  const woodNormal = loadMap(woodRelief, false)
   const stoneMap = texture('stone')
   const clothMap = texture('rug')
   const mat = (color: number, map?: THREE.Texture, metalness = 0) =>
     new THREE.MeshStandardMaterial({ color, map: map ?? null, roughness: metalness ? 0.46 : 0.86, metalness })
-  const oak = mat(0x614027, woodMap)
-  const panel = mat(0x39271f, woodMap)
-  const edge = mat(0x8a6140, woodMap)
+  const oak = mat(0x927b65, woodMap)
+  const panel = mat(0x65574c, woodMap)
+  const edge = mat(0xbb9a78, woodMap)
+  for (const surface of [oak, panel, edge]) {
+    surface.normalMap = woodNormal
+    surface.normalScale.setScalar(0.43)
+  }
+  const floorboards = mat(0xd0b4a0, loadMap(floorColor, true, 6, 11))
+  floorboards.normalMap = loadMap(floorRelief, false, 6, 11)
+  floorboards.normalScale.setScalar(0.5)
+  const mapOfGlobe = loadMap(globeColor)
+  mapOfGlobe.offset.x = 0.25
   const stone = mat(0x92806d, stoneMap)
   const plaster = mat(0xaca397, stoneMap)
   const brass = mat(0xc69a53, undefined, 0.48)
@@ -82,6 +104,8 @@ export function buildHall(scene: THREE.Scene) {
     mesh.position.set(x, y, z)
     mesh.rotation.y = turn
     mesh.scale.set(width, height, depth)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
     scene.add(mesh)
     if (role === 'solid') obstacles.push(new THREE.Box3().setFromObject(mesh))
     else mesh.userData.exhibitId = role
@@ -145,13 +169,11 @@ export function buildHall(scene: THREE.Scene) {
   scene.background = new THREE.Color(0x252020)
   scene.fog = new THREE.FogExp2(0x302720, 0.026)
   floor(0, 0, 16, 30, 0)
-  for (let column = 0; column < 38; column++) {
-    const x = -7.8 + column * 0.42
-    for (let row = 0; row < 10; row++) {
-      const z = -13.5 + row * 3
-      box(x, 0.007, z, 0.413, 0.015, 2.985, (column + row * 3) % 7 < 2 ? edge : oak)
-    }
-  }
+  const boards = new THREE.Mesh(new THREE.PlaneGeometry(16, 30), floorboards)
+  boards.rotation.x = -Math.PI / 2
+  boards.position.y = 0.002
+  boards.receiveShadow = true
+  scene.add(boards)
   box(0, 0.027, -1.3, 3.15, 0.031, 24.1, rug)
   for (const x of [-1.48, 1.48]) {
     box(x, 0.044, -1.3, 0.075, 0.008, 23.85, rugBorder)
@@ -246,16 +268,50 @@ export function buildHall(scene: THREE.Scene) {
     }
     lamp(0, 5.58, z, 75)
   }
-  scene.add(new THREE.HemisphereLight(0xd1dbe1, 0x7e5b47, 1.48))
-  const daylight = new THREE.DirectionalLight(0xb0c9e6, 1.9)
+  scene.add(new THREE.HemisphereLight(0xd1dbe1, 0x7e5b47, 1.15))
+  const daylight = new THREE.DirectionalLight(0xb0c9e6, 0.82)
   daylight.position.set(-5, 8, -5)
   scene.add(daylight)
 
+  const readingLight = new THREE.SpotLight(0xf9e0ba, 590, 17, 0.48, 0.48, 2)
+  readingLight.position.set(-7, 6.3, 3.7)
+  readingLight.target.position.set(-0.5, 0.5, -0.9)
+  readingLight.castShadow = true
+  readingLight.shadow.mapSize.set(1024, 1024)
+  readingLight.shadow.normalBias = 0.025
+  readingLight.shadow.bias = -0.00018
+  readingLight.shadow.autoUpdate = false
+  readingLight.shadow.needsUpdate = true
+  scene.add(readingLight, readingLight.target)
+
+  const legProfile = [
+    [0, 0], [0.105, 0], [0.11, 0.065], [0.067, 0.11], [0.057, 0.22],
+    [0.083, 0.34], [0.092, 0.47], [0.062, 0.61], [0.09, 0.67],
+    [0.10, 0.75], [0.10, 0.95], [0, 0.95],
+  ].map(([radius, y]) => new THREE.Vector2(radius, y))
+  const legGeometry = new THREE.LatheGeometry(legProfile, 24)
+  for (const x of [-2.43, 2.43]) {
+    for (const dx of [-0.59, 0.59]) {
+      for (const dz of [-0.37, 0.37]) {
+        const leg = new THREE.Mesh(legGeometry, panel)
+        leg.position.set(x + dx, 0, 0.4 + dz)
+        leg.castShadow = true
+        leg.receiveShadow = true
+        scene.add(leg)
+      }
+    }
+    box(x, 0.95, 0.4, 1.35, 0.22, 0.86, oak, 'solid')
+    box(x, 1.056, 0.4, 1.52, 0.065, 1.03, panel, 'solid')
+    box(x, 1.101, 0.4, 1.58, 0.037, 1.09, edge, 'solid')
+    box(x, 1.128, 0.4, 1.61, 0.024, 1.13, panel, 'solid')
+    box(x, 0.95, 0.851, 1.29, 0.085, 0.031, edge)
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.008, 8, 20), brass)
+    handle.position.set(x, 0.935, 0.88)
+    scene.add(handle)
+  }
+
   for (const [x, id] of [[-2.43, 'catalog-book'], [2.43, 'orientation-globe']] as const) {
     const z = 0.4
-    box(x, 0.14, z, 1.19, 0.28, 0.97, panel, 'solid')
-    box(x, 0.61, z, 1.01, 0.89, 0.82, oak, 'solid')
-    box(x, 1.08, z, 1.28, 0.13, 1.04, edge, 'solid')
     box(x, 1.16, z, 1.10, 0.035, 0.89, rug)
     lamp(x, 2.54, z - 0.59, 22)
     box(x, 3.8, z - 0.59, 0.05, 2.39, 0.05, iron)
@@ -268,13 +324,16 @@ export function buildHall(scene: THREE.Scene) {
       }
       exhibits[id] = new THREE.Vector3(x, 1.32, z)
     } else {
-      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.32, 40, 28), mat(0x526751, stoneMap))
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.32, 64, 48), mat(0xffe9c7, mapOfGlobe))
       globe.position.set(x, 1.61, z)
+      globe.rotation.y = Math.PI * 0.12
+      globe.castShadow = true
+      globe.receiveShadow = true
       globe.userData.exhibitId = id
       scene.add(globe)
       solids.push(globe)
       exhibits[id] = globe.position.clone()
-      const rings = [0, Math.PI / 2, Math.PI / 3]
+      const rings = [0, Math.PI / 2]
       for (const tilt of rings) {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.337, 0.009, 8, 48), brass)
         ring.rotation.set(tilt, tilt / 2, 0.25)
@@ -283,7 +342,16 @@ export function buildHall(scene: THREE.Scene) {
         scene.add(ring)
         solids.push(ring)
       }
-      box(x, 1.21, z, 0.22, 0.15, 0.22, brass, id)
+      const stand = new THREE.Mesh(new THREE.LatheGeometry([
+        [0, 0], [0.18, 0], [0.18, 0.026], [0.152, 0.042], [0.104, 0.055],
+        [0.066, 0.095], [0.066, 0.143], [0.115, 0.16], [0.115, 0.175], [0, 0.175],
+      ].map(([radius, y]) => new THREE.Vector2(radius, y)), 40), brass)
+      stand.position.set(x, 1.171, z)
+      stand.userData.exhibitId = id
+      stand.castShadow = true
+      stand.receiveShadow = true
+      scene.add(stand)
+      solids.push(stand)
     }
   }
 
@@ -328,6 +396,7 @@ export function buildHall(scene: THREE.Scene) {
   for (const [material, matrices] of batches) {
     const mesh = new THREE.InstancedMesh(block, material, matrices.length)
     matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix))
+    mesh.receiveShadow = true
     scene.add(mesh)
   }
 

@@ -53,8 +53,16 @@ Repository übernehmen. Bei einer späteren Änderung am Datenformat die
 
 ## Assets und Lizenzen
 
-Geometrie und Oberflächen der Halle werden im Quellcode erzeugt. Die Seite verwendet
-Systemschriften und bindet keine externen Bilder, Modelle oder Klänge ein.
+Die Geometrie der Halle wird im Quellcode erzeugt. Die Seite verwendet
+Systemschriften und liefert ihre Texturen aus dem Repository aus.
+
+- Möbelholz und Fußboden verwenden die Farb- und Normaltexturen
+  [Dark Wood](https://polyhaven.com/a/dark_wood) und
+  [Dark Wooden Planks](https://polyhaven.com/a/dark_wooden_planks) von Poly Haven.
+  Lizenz CC0, für den Browser als WebP komprimiert.
+- Der frei gestaltete Globus nutzt eine eigens gerenderte Textur mit den
+  gemeinfreien [Landumrissen von Natural Earth](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/).
+  Die Karte zeigt moderne Küsten als Orientierung in der Halle.
 Vor dem Einbau fremder Assets pro Datei Quelle, Urheber, Lizenz, nötige
 Namensnennung und Änderungen dokumentieren. Für öffentliche Szenen nur Assets
 verwenden, deren Lizenz die beabsichtigte Nutzung und Verbreitung erlaubt.

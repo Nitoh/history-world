@@ -14,14 +14,18 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(65, 1, 0.05, 65)
   camera.position.set(0, 1.64, 12.6)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.2
   const canvas = renderer.domElement
   canvas.setAttribute('aria-hidden', 'true')
   host.append(canvas)
   const controls = new PointerLockControls(camera, canvas)
-  const { solids, obstacles, surfaces, exhibits, displayBook } = buildHall(scene)
+  let disposed = false
+  const render = () => { if (!disposed) renderer.render(scene, camera) }
+  const { solids, obstacles, surfaces, exhibits, displayBook } =
+    buildHall(scene, renderer.capabilities.getMaxAnisotropy(), render)
   scene.updateMatrixWorld(true)
   const eyeHeight = 1.64
   let ground = 0
@@ -34,6 +38,9 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
   const observer = new ResizeObserver(() => {
     const width = Math.max(host.clientWidth, 1)
     const height = Math.max(host.clientHeight, 1)
+    // Retain native Retina resolution while limiting large canvases on high-DPI screens.
+    const ratio = Math.min(window.devicePixelRatio, 2.5, Math.sqrt(6_000_000 / (width * height)))
+    renderer.setPixelRatio(ratio)
     renderer.setSize(width, height)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
@@ -178,8 +185,13 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       walkPose ??= { position: camera.position.clone(), rotation: camera.quaternion.clone() }
       // Aim a little below the object so the detail panel can sit underneath it.
       const shot = camera.clone()
-      shot.position.set(object.x + 0.14, object.y + 0.78, object.z + 1.37)
-      shot.lookAt(object.x, object.y - 0.30, object.z)
+      if (id === 'orientation-globe') {
+        shot.position.set(object.x + 0.44, object.y + 0.27, object.z + 1.55)
+        shot.lookAt(object.x, object.y - 0.24, object.z)
+      } else {
+        shot.position.set(object.x + 0.14, object.y + 0.78, object.z + 1.37)
+        shot.lookAt(object.x, object.y - 0.30, object.z)
+      }
       animateCamera(shot.position, shot.quaternion)
     },
     setBookPage(page: number) {
@@ -221,6 +233,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       if (document.pointerLockElement === canvas) controls.unlock()
     },
     dispose() {
+      disposed = true
       if (document.pointerLockElement === canvas) controls.unlock()
       controls.dispose()
       renderer.setAnimationLoop(null)
@@ -241,10 +254,16 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       })
       const textures = new Set<THREE.Texture>()
       for (const material of usedMaterials) {
-        if (material instanceof THREE.MeshStandardMaterial && material.map) textures.add(material.map)
+        if (material instanceof THREE.MeshStandardMaterial) {
+          if (material.map) textures.add(material.map)
+          if (material.normalMap) textures.add(material.normalMap)
+        }
         material.dispose()
       }
       for (const texture of textures) texture.dispose()
+      scene.traverse(object => {
+        if (object instanceof THREE.SpotLight) object.shadow.dispose()
+      })
       renderer.dispose()
       canvas.remove()
     },
