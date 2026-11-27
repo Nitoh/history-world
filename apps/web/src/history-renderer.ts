@@ -50,11 +50,11 @@ export function createHistoryRenderer(host: HTMLElement, scene: THREE.Scene, cam
   }
 }
 
-export function addMorningSky(scene: THREE.Scene, sunPosition: THREE.Vector3) {
+export function morningSkyMaterial(sunPosition: THREE.Vector3, windowView = false) {
   const sunDirection = sunPosition.clone().normalize()
-  const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
+  return new THREE.ShaderMaterial({
+    side: windowView ? THREE.DoubleSide : THREE.BackSide,
+    depthWrite: windowView,
     uniforms: {
       clock: { value: 0 },
       sunDirection: { value: sunDirection },
@@ -62,8 +62,12 @@ export function addMorningSky(scene: THREE.Scene, sunPosition: THREE.Vector3) {
     vertexShader: `
       varying vec3 direction;
       void main() {
-        direction = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 local = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          local = instanceMatrix * local;
+        #endif
+        direction = ${windowView ? '(modelMatrix * local).xyz - cameraPosition' : 'position'};
+        gl_Position = projectionMatrix * modelViewMatrix * local;
       }
     `,
     fragmentShader: `
@@ -103,6 +107,10 @@ export function addMorningSky(scene: THREE.Scene, sunPosition: THREE.Vector3) {
       }
     `,
   })
+}
+
+export function addMorningSky(scene: THREE.Scene, sunPosition: THREE.Vector3) {
+  const material = morningSkyMaterial(sunPosition)
   const dome = new THREE.Mesh(new THREE.SphereGeometry(57, 40, 22), material)
   dome.renderOrder = -20
   dome.frustumCulled = false

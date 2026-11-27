@@ -1,4 +1,5 @@
 import { createBuildingRenderer } from './rendering/buildings'
+import { morningSkyMaterial } from './history-renderer'
 import * as THREE from 'three'
 import { shelves, upperFloorHeight } from './shelves'
 import woodColor from './textures/wood.webp'
@@ -97,7 +98,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   const rug = mat(0x60332d, clothMap)
   const rugBorder = mat(0xab8150, clothMap)
   const flame = new THREE.MeshBasicMaterial({ color: 0xffcf7e })
-  const blueGlass = new THREE.MeshBasicMaterial({ color: 0x799aaf })
+  const blueGlass = morningSkyMaterial(new THREE.Vector3(-5, 4, -3), true)
   const spines = [0x873f30, 0x554c2e, 0x33504b, 0x8b7146, 0x543d45, 0x686056].map(color => mat(color, clothMap))
   const bindingImage = new THREE.TextureLoader().load(bindings, () => {
     for (const cover of spineFaces) cover.map!.needsUpdate = true
@@ -319,8 +320,8 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     scene.add(glazing)
     arch(0.66, 0.54, 0.14, 0.18, x, 6.36 + addedClearance, -14.77, stone)
     for (const side of [-1, 1]) box(x + side * 0.72, 5.64 + addedClearance, -14.69, 0.15, 1.44, 0.20, stone)
-    for (const offset of [-0.34, 0, 0.34]) box(x + offset, 5.65, -14.58, 0.034, 1.44, 0.05, iron)
-    for (const y of [5.28, 5.64 + addedClearance, 6, 6.36]) box(x, y + addedClearance, -14.58, 1.36, 0.03, 0.05, iron)
+    for (const offset of [-0.34, 0, 0.34]) box(x + offset, 5.645 + addedClearance, -14.58, 0.034, 1.44, 0.05, iron)
+    for (const y of [5.28, 5.64, 6, 6.36]) box(x, y + addedClearance, -14.58, 1.36, 0.03, 0.05, iron)
     box(x, 4.88 + addedClearance, -14.62, 1.75, 0.13, 0.33, stone)
   }
   // Keep the rear central bay unobstructed as a landing for a future stair.
@@ -357,7 +358,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     for (const z of [-13.55, -8.5, -3.5, 4.05, 9.05]) {
       const x = side * 7.81
       const turn = side * -Math.PI / 2
-      box(x, 6.28 + addedClearance, z, 0.06, 1.71, 1.38, blueGlass)
+      box(x, 6.235 + addedClearance, z, 0.036, 1.61, 1.38, blueGlass)
       const fan = new THREE.Shape()
       fan.moveTo(0.69, 0)
       fan.absellipse(0, 0, 0.69, 0.55, 0, Math.PI, false)
@@ -367,7 +368,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
       fanlight.position.set(x - side * 0.012, 7.04 + addedClearance, z)
       scene.add(fanlight)
       arch(0.69, 0.55, 0.14, 0.14, x, 7.04 + addedClearance, z, stone, turn)
-      for (const inset of [-0.55, 0, 0.55]) box(x - side * 0.055, 6.28 + addedClearance, z + inset, 0.045, 1.72, 0.035, iron)
+      for (const inset of [-0.55, 0, 0.55]) box(x - side * 0.055, 6.235 + addedClearance, z + inset, 0.045, 1.61, 0.035, iron)
       for (const y of [5.43, 6.25, 7.04]) box(x - side * 0.076, y + addedClearance, z, 0.075, 0.058, 1.44, iron)
       box(x - side * 0.11, 5.36 + addedClearance, z, 0.22, 0.13, 1.57, stone)
     }
@@ -466,40 +467,11 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
 
   // Reading nook between the new-works and frequently-read cabinets.
   const nook = { x: -7.78, z: 7.48 }
-  const glazing = document.createElement('canvas')
-  glazing.width = 256
-  glazing.height = 512
-  const glass = glazing.getContext('2d')!
-  const sky = glass.createLinearGradient(0, 0, 145, 512)
-  sky.addColorStop(0, '#9bb1bd')
-  sky.addColorStop(0.52, '#f6e6c9')
-  sky.addColorStop(1, '#bcbaaa')
-  glass.fillStyle = sky
-  glass.fillRect(0, 0, 256, 512)
-  for (let row = -1; row < 18; row++) {
-    for (let col = -1; col < 9; col++) {
-      const u = col * 36 + (row % 2) * 18
-      const v = row * 32
-      glass.beginPath()
-      glass.moveTo(u, v - 32)
-      glass.lineTo(u + 18, v)
-      glass.lineTo(u, v + 32)
-      glass.lineTo(u - 18, v)
-      glass.closePath()
-      glass.fillStyle = random() > 0.5 ? '#9ea59618' : '#ffffff28'
-      glass.fill()
-      glass.strokeStyle = '#675f5060'
-      glass.stroke()
-    }
-  }
-  const paneMap = new THREE.CanvasTexture(glazing)
-  paneMap.colorSpace = THREE.SRGBColorSpace
-  const pane = new THREE.MeshBasicMaterial({ map: paneMap })
-  box(nook.x, 2.32, nook.z, 0.035, 2.75, 1.57, pane)
+  box(nook.x, 2.32, nook.z, 0.035, 2.75, 1.57, blueGlass)
   const crown = new THREE.Shape()
   crown.absellipse(0, 0, 0.79, 0.66, 0, Math.PI, false)
   crown.closePath()
-  const crownMesh = new THREE.Mesh(new THREE.ShapeGeometry(crown), new THREE.MeshBasicMaterial({color: 0xe3dbc4}))
+  const crownMesh = new THREE.Mesh(new THREE.ShapeGeometry(crown), blueGlass)
   crownMesh.rotation.y = Math.PI / 2
   crownMesh.position.set(nook.x + 0.02, 3.69, nook.z)
   scene.add(crownMesh)

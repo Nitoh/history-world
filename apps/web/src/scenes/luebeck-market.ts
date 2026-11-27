@@ -23,7 +23,7 @@ const stations = {
   porter: { title: 'Lastenträger auf dem Markt', text: 'Waren mussten zwischen Schiff, Speicher und Markt bewegt werden. Dieser Lastenträger ist eine erfundene Figur, die diese Arbeit veranschaulicht.' },
   shopper: { title: 'Käuferin aus der Stadt', text: 'Regionale Märkte verbanden Stadt und Umland. Die Käuferin und ihr Weg sind für die Szene erfunden.' },
   journeyman: { title: 'Handwerksgeselle', text: 'Handwerk prägte die mittelalterliche Stadt. Der Geselle und sein Weg dienen der Veranschaulichung.' },
-  'town-gate': { title: 'Bewachtes Stadttor', text: 'Der Durchgang ist geschlossen. Später führt dieses Tor zu weiteren Schauplätzen. Das Tor und seine Besatzung sind für die Rekonstruktion gestaltet.' },
+  'town-gate': { title: 'Bewachtes Stadttor', text: 'Der Durchgang ist geschlossen. Später führt dieses Tor zu weiteren Schauplätzen. Das heutige Lübecker Burgtor entstand 1444 anstelle eines romanischen Tores. Dieser Rundbogenbau veranschaulicht den älteren Tortyp. Maße, Dach und Standort am Spielmarkt sind rekonstruiert.' },
   'gate-guard-left': { title: 'Ritter an der Torwache', text: 'Halt. Der Durchgang bleibt geschlossen. Auf dem Markt kannst du dich frei umsehen.' },
   'gate-guard-right': { title: 'Ritter an der Torwache', text: 'Jenseits des Tores liegt ein künftiger Schauplatz. Heute endet dein Rundgang auf dieser Seite der Mauer.' },
   well: { title: 'Brunnen am Platz', text: 'Ein Brunnen veranschaulicht, wie Anwohner und Gewerbe Wasser schöpfen konnten. Seine genaue Lage ist eine freie Ergänzung dieser Szene.' },
@@ -124,6 +124,7 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   }
   for (const side of [-1, 1]) {
     for (let z = -11; z <= 24; z += 4.9) {
+      if (Math.abs(z - (side < 0 ? 3.7 : 13.5)) < 0.1) continue
       house(side * 16.8, z, 4.3, 5.2 + (Math.round(z) % 3 + 2) * 0.24,
         z < 0 || z > 12, -side * Math.PI / 2, Math.round(z))
     }
@@ -147,9 +148,24 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
 
   // Masonry closes the perimeter behind the rows of houses.
   for (const x of [-19.1, 19.1]) {
-    box(x, 3.10, 5.5, 1.55, 6.2, 46, brick, true)
-    box(x, 6.21, 5.5, 1.72, 0.23, 46, stone)
-    for (let z = -16; z < 28; z += 3.2) box(x, 6.62, z, 1.47, 0.64, 1.63, brick)
+    const side = Math.sign(x)
+    const lane = side < 0 ? 3.7 : 13.5
+    for (const [start,end] of [[-17.5,lane-2.5],[lane+2.5,28.5]]) {
+      box(x,3.10,(start+end)/2,1.55,6.2,end-start,brick,true)
+      box(x,6.21,(start+end)/2,1.72,.23,end-start,stone)
+    }
+    box(side*24,-.11,lane,14,.20,5.8,cobble)
+    for (const edge of [-1,1]) {
+      for (let n=0;n<3;n++) house(side*(20.2+n*3.8),lane+edge*(2.62+n*.12),
+        3.75,4.2+n*.37,true,edge>0?Math.PI:0,n+3)
+    }
+    house(side*31,lane+.7,6.4,5,true,-side*Math.PI/2,5)
+    // Timber works at the mouth leave a view along the lane while blocking travel.
+    obstacles.push(new THREE.Box3(new THREE.Vector3(side*16.65-.08,0,lane-2.53),
+      new THREE.Vector3(side*16.65+.08,1.08,lane+2.53)))
+    for (const offset of [-2.35,0,2.35]) box(side*16.65,.57,lane+offset,.14,1.14,.14,oak)
+    for (const y of [.39,.85]) box(side*16.65,y,lane,.12,.12,4.85,oak)
+
   }
   box(0, 2.96, -16.85, 38.4, 5.9, 1.1, brick, true)
   box(0, 5.94, -16.85, 38.55, 0.22, 1.28, stone)
@@ -158,25 +174,47 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     box(side * 12.3, 3.15, gateZ, 13.6, 6.3, 1.74, brick, true)
     box(side * 12.3, 6.34, gateZ, 13.8, 0.25, 1.9, stone)
     for (let x = 7.4; x < 19; x += 2.2) box(side * x, 6.83, gateZ, 1.14, 0.79, 1.62, brick)
-    const towerX = side * 4.49
-    mesh(new THREE.CylinderGeometry(1.82, 1.97, 8.5, 24), brick, towerX, 4.25, gateZ - 0.12)
-    obstacles.push(new THREE.Box3(new THREE.Vector3(towerX - 1.78, 0, gateZ - 1.95),
-      new THREE.Vector3(towerX + 1.78, 8.5, gateZ + 1.82)))
-    mesh(new THREE.CylinderGeometry(2.02, 1.91, 0.3, 24), stone, towerX, 8.45, gateZ - 0.12)
-    mesh(new THREE.ConeGeometry(2.11, 3.45, 24), roof, towerX, 10.24, gateZ - 0.12)
-    box(towerX, 6.51, gateZ - 1.94, 0.21, 0.85, 0.075, dark)
-    box(towerX, 3.65, gateZ - 1.97, 0.18, 0.71, 0.075, dark)
   }
-  const innerGate = 2.84
-  const spring = 3.25
-  const gateShape = new THREE.Shape()
-  gateShape.moveTo(-innerGate, 0)
-  gateShape.lineTo(innerGate, 0)
-  gateShape.lineTo(innerGate, spring)
-  gateShape.quadraticCurveTo(innerGate, 4.6, 0, 5.19)
-  gateShape.quadraticCurveTo(-innerGate, 4.6, -innerGate, spring)
-  gateShape.closePath()
-  mesh(new THREE.ExtrudeGeometry(gateShape, { depth: 0.25, bevelEnabled: false }), oak, 0, 0, gateZ - 0.42)
+  const innerGate = 2.48
+  const spring = 2.82
+  const front = gateZ - 1.82
+  const gatehouse = new THREE.Shape()
+  gatehouse.moveTo(-5.65,0)
+  gatehouse.lineTo(-innerGate,0)
+  gatehouse.lineTo(-innerGate,spring)
+  gatehouse.absarc(0,spring,innerGate,Math.PI,0,true)
+  gatehouse.lineTo(innerGate,0)
+  gatehouse.lineTo(5.65,0)
+  gatehouse.lineTo(5.65,8.25)
+  gatehouse.lineTo(-5.65,8.25)
+  gatehouse.closePath()
+  mesh(new THREE.ExtrudeGeometry(gatehouse,{depth:4.1,bevelEnabled:false}),brick,0,0,front)
+  for (const side of [-1,1]) {
+    obstacles.push(new THREE.Box3(new THREE.Vector3(side*4.05-1.58,0,front),
+      new THREE.Vector3(side*4.05+1.58,8.25,front+4.1)))
+    box(side*2.65,spring/2,front-.075,.32,spring,.16,brick)
+  }
+  for (let i=0;i<31;i++) {
+    const a=i*Math.PI/31+.007,b=(i+1)*Math.PI/31-.007
+    const wedge=new THREE.Shape()
+    wedge.absarc(0,0,innerGate+.32,a,b,false)
+    wedge.absarc(0,0,innerGate,b,a,true)
+    wedge.closePath()
+    mesh(new THREE.ExtrudeGeometry(wedge,{depth:.16,bevelEnabled:false}),brick,0,spring,front-.14)
+  }
+  for (const x of [-4.2,-2.1,0,2.1,4.2]) {
+    box(x,6.7,front-.035,.23,1.08,.08,dark)
+    box(x,6.13,front-.09,.38,.09,.20,stone)
+  }
+  for (const y of [5.74,7.92,8.22]) box(0,y,gateZ+.22,11.65,.14,4.45,brick)
+  const gable=new THREE.Shape()
+  gable.moveTo(-2.36,0); gable.lineTo(0,3.32); gable.lineTo(2.36,0); gable.closePath()
+  const ridge=mesh(new THREE.ExtrudeGeometry(gable,{depth:11.72,bevelEnabled:false}),roof,-5.86,8.30,gateZ+.22)
+  ridge.rotation.y=Math.PI/2
+  const leaf = new THREE.Shape()
+  leaf.moveTo(-innerGate,0); leaf.lineTo(innerGate,0); leaf.lineTo(innerGate,spring)
+  leaf.absarc(0,spring,innerGate,0,Math.PI,false); leaf.closePath()
+  mesh(new THREE.ExtrudeGeometry(leaf,{depth:.22,bevelEnabled:false}),oak,0,0,gateZ-.42)
   // The threshold stays closed until a destination is connected.
   const gateCollision = new THREE.Mesh(block, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))
   gateCollision.position.set(0, 1.59, gateZ - 0.46)
@@ -185,24 +223,15 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   scene.add(gateCollision)
   obstacles.push(new THREE.Box3().setFromObject(gateCollision))
   solids.push(gateCollision)
-  const archMask = new THREE.Shape()
-  archMask.moveTo(-3.02, 0)
-  archMask.lineTo(-3.02, 3.25)
-  archMask.quadraticCurveTo(-3.02, 4.86, 0, 5.47)
-  archMask.quadraticCurveTo(3.02, 4.86, 3.02, 3.25)
-  archMask.lineTo(3.02, 0)
-  archMask.lineTo(2.74, 0)
-  archMask.lineTo(2.74, 3.25)
-  archMask.quadraticCurveTo(2.74, 4.51, 0, 5.08)
-  archMask.quadraticCurveTo(-2.74, 4.51, -2.74, 3.25)
-  archMask.lineTo(-2.74, 0)
-  archMask.closePath()
-  mesh(new THREE.ExtrudeGeometry(archMask, { depth: 0.34, bevelEnabled: false }), stone, 0, 0, gateZ - 0.74)
-  box(0, 5.94, gateZ, 5.8, 1.0, 1.82, brick)
-  box(0, 6.46, gateZ, 6.0, 0.18, 2.03, stone)
-  for (const x of [-2.3, 0, 2.3]) box(x, 6.88, gateZ, 0.88, 0.72, 1.76, brick)
-  for (const y of [0.50, 1.57, 2.62]) box(0, y, gateZ - 0.53, 5.68, 0.14, 0.09, dark)
-  for (let index = -7; index <= 7; index++) box(index * 0.37, 1.58, gateZ - 0.56, 0.072, 3.16, 0.085, dark)
+  for (let i=-7;i<=7;i++) {
+    const x=i*.32
+    const h=spring+Math.sqrt(innerGate**2-x*x)
+    box(x,h/2,gateZ-.435,.018,h,.026,dark)
+  }
+  for(const side of [-1,1]) for(const y of [.64,2.18,3.22]) {
+    box(side*1.41,y,gateZ-.48,1.83,.11,.085,dark)
+    for(const x of [.67,1.24,1.94]) mesh(new THREE.SphereGeometry(.046,8,6),dark,side*x,y,gateZ-.54)
+  }
 
   const caskGeometry = new THREE.LatheGeometry([
     [0.27, 0], [0.31, 0.055], [0.35, 0.31], [0.35, 0.44], [0.28, 0.70],

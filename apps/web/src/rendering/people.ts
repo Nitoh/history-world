@@ -38,6 +38,21 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
   const iron = new THREE.MeshStandardMaterial({ color: 0x728084, roughness: 0.54, metalness: 0.53 })
   const trim = new THREE.MeshStandardMaterial({ color: 0x9f815f, roughness: 0.9 })
 
+  const sclera = new THREE.MeshStandardMaterial({color:0xc6b8a6,roughness:.42})
+  const pupil = new THREE.MeshStandardMaterial({color:0x211b17,roughness:.24})
+  const highlight = new THREE.MeshBasicMaterial({color:0xeee1c9})
+  function sleeve(parent: THREE.Group, cloth: THREE.Material, profile: number[][], side: number) {
+    const geo = new THREE.LatheGeometry(profile.map(([y,r])=>new THREE.Vector2(r,y)),24)
+    const v = geo.getAttribute('position')
+    for (let i=0;i<v.count;i++) {
+      const y=v.getY(i)
+      const angle=Math.atan2(v.getZ(i),v.getX(i))
+      const wrinkle=1+.035*Math.cos(7*angle+y*20)
+      v.setXYZ(i,v.getX(i)*wrinkle-side*y*.13,y,v.getZ(i)*.88*wrinkle-y*.045)
+    }
+    geo.computeVertexNormals()
+    parent.add(new THREE.Mesh(geo,cloth))
+  }
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 64
   const context = canvas.getContext('2d')!
@@ -96,7 +111,7 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
 
     const coatGeometry = new THREE.LatheGeometry([
       [0, 0.62], [0.225, 0.62], [0.224, 0.65], [0.195, 0.75],
-      [0.145, 0.94], [0.161, 1.17], [0.206, 1.32], [0.196, 1.37], [0.085, 1.42], [0, 1.42],
+      [0.164,0.84],[0.142,0.97],[0.143,1.045],[0.158,1.14],[0.177,1.23],[0.185,1.30],[0.188,1.345],[0.153,1.376],[0.097,1.404],[0.075,1.42], [0, 1.42],
     ].map(([x, y]) => new THREE.Vector2(x, y)), 38)
     const folds = coatGeometry.getAttribute('position')
     for (let index = 0; index < folds.count; index++) {
@@ -105,7 +120,7 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
       const hem = Math.max(0, 1 - (y - 0.62) / 0.36)
       const strength = 1 + (0.040 + hem * 0.07) * Math.cos(angle * 9 + y * 11)
         + hem * 0.034 * Math.sin(angle * 15 - y * 12)
-      folds.setXYZ(index, x * strength, y + hem * Math.cos(angle * 5) * 0.012, z * strength)
+      folds.setXYZ(index, x * strength, y + hem * Math.cos(angle * 5) * 0.012, z * strength + Math.exp(-((y-1.22)**2)/.013)*.019*Math.max(0,Math.sin(angle)) - .009*Math.exp(-((y-1.03)**2)/.008))
     }
     if (spec.hood) {
       // Longer gowns widen below the hips and fall in heavier vertical folds.
@@ -136,6 +151,24 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
     head.position.set(0.005, 1.54, -0.019)
     head.receiveShadow = true
     person.add(head)
+    // Fit the visible eye opening to the scan surface at each socket.
+    const eyes: THREE.Group[] = []
+    const iris = new THREE.MeshStandardMaterial({color: age > .4 ? 0x544433 : 0x536251, roughness:.37})
+    for (const side of [-1,1]) {
+      const x = side*.63-.07, y=1.54
+      const ray = new THREE.Raycaster(new THREE.Vector3(x,y,5),new THREE.Vector3(0,0,-1))
+      const surface = ray.intersectObject(new THREE.Mesh(portrait,face),false)[0]
+      if (!surface) continue
+      const opening = new THREE.Group()
+      opening.position.set(x,y,surface.point.z+.025)
+      opening.rotation.y = side*.19
+      head.add(opening)
+      shape(opening,sclera,0,0,0,.257,.090,.078)
+      shape(opening,iris,0,0,.064,.086,.087,.025)
+      shape(opening,pupil,0,0,.085,.04,.046,.012)
+      shape(opening,highlight,-.031,.037,.099,.015,.012,.006)
+      eyes.push(opening)
+    }
     const headdress = wardrobe.clone()
     headdress.color.set(spec.hood ? 0xdbcdb6 : spec.shade).multiplyScalar(spec.hood ? 1 : 0.65)
     headdress.side = THREE.DoubleSide
@@ -158,12 +191,15 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
     hat.position.set(0, 1.665, -0.016)
     hat.castShadow = true
     if (spec.guard) {
-      const helmet = shape(person, iron, 0, 1.689, -0.028, 0.135, 0.138, 0.124)
-      helmet.rotation.x = -0.17
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.013, 10, 28), iron)
-      rim.rotation.x = Math.PI / 2
-      rim.position.set(0, 1.666, -0.006)
-      person.add(rim)
+      const helmetProfile=[[.158,1.635],[.162,1.644],[.121,1.676],[.108,1.695],
+        [.10,1.73],[.078,1.76],[.043,1.78],[0,1.789]]
+      const steel=iron.clone()
+      steel.side=THREE.DoubleSide
+      const helmet=new THREE.Mesh(new THREE.LatheGeometry(
+        helmetProfile.map(([r,y])=>new THREE.Vector2(r,y)),48),steel)
+      helmet.scale.z=1.07
+      helmet.position.z=-.014
+      person.add(helmet)
       shape(person, iron, 0, 1.19, 0.065, 0.177, 0.20, 0.075)
       const shield = shape(person, leather, -0.245, 0.93, 0.145, 0.168, 0.275, 0.055)
       shield.rotation.z = -0.15
@@ -193,9 +229,9 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
     for (const side of [-1, 1]) {
       const arm = limb(person, side * 0.177, 1.30)
       arm.rotation.z = side * 0.10
-      shape(arm, cloth, side * 0.032, -0.12, 0, 0.077, 0.177, 0.074)
+      sleeve(arm,cloth,[[-.26,.046],[-.21,.051],[-.14,.061],[-.065,.07],[-.012,.066],[.03,.048],[.05,.012]],side)
       const elbow = limb(arm, side * 0.044, -0.245)
-      shape(elbow, cloth, side * 0.007, -0.069, 0.022, 0.052, 0.132, 0.050)
+      sleeve(elbow,cloth,[[-.18,.037],[-.14,.039],[-.08,.048],[-.025,.052],[.017,.044]],side)
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.043, 0.027, 18), trim)
       cuff.position.set(side * 0.010, -0.175, 0.023)
       elbow.add(cuff)
@@ -224,6 +260,11 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
     shadow.rotation.x = -Math.PI / 2
     function pose(phase: number, stride: number, greeting: boolean) {
       const swing = Math.sin(phase) * stride
+      const cycle = THREE.MathUtils.euclideanModulo(phase + age*5, 10.7)
+      const openness = cycle < .36 ? .10+.90*Math.abs(cycle/.18-1) : 1
+      for (const eye of eyes) eye.scale.y=openness
+      head.rotation.y=.026*Math.sin(phase*.41)
+      head.rotation.x=.013*Math.sin(phase*.63)
       coat.scale.z = 0.64 + Math.sin(phase * 0.62) * (1 - stride) * 0.006
       for (let index = 0; index < 2; index++) {
         const side = index === 0 ? 1 : -1
