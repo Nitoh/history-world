@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { shelves } from './shelves'
 import woodColor from './textures/wood.webp'
 import woodRelief from './textures/wood-normal.webp'
 import floorColor from './textures/floor.webp'
@@ -107,8 +108,8 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     mesh.castShadow = true
     mesh.receiveShadow = true
     scene.add(mesh)
-    if (role === 'solid') obstacles.push(new THREE.Box3().setFromObject(mesh))
-    else mesh.userData.exhibitId = role
+    if (role === 'solid' || role.startsWith('shelf-')) obstacles.push(new THREE.Box3().setFromObject(mesh))
+    if (role !== 'solid') mesh.userData.exhibitId = role
     solids.push(mesh)
   }
 
@@ -119,7 +120,46 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
 
   function bookshelf(side: number, z: number, y: number) {
     const x = side * 7.25
-    box(x, y + 1.42, z, 0.95, 2.84, 2.72, panel, 'solid')
+    const shelf = shelves.find(item => item.side === side && item.z === z && item.height === y)
+    const id = shelf ? 'shelf-' + shelf.id : 'solid'
+    box(x, y + 1.42, z, 0.95, 2.84, 2.72, panel, id)
+    if (shelf) {
+      const front = x - side * 0.62
+      exhibits[id] = new THREE.Vector3(front, y + 1.66, z)
+      const sign = document.createElement('canvas')
+      sign.width = 768
+      sign.height = 144
+      const ctx = sign.getContext('2d')!
+      ctx.fillStyle = '#29201a'
+      ctx.fillRect(0, 0, sign.width, sign.height)
+      ctx.strokeStyle = '#bc9b5e'
+      ctx.lineWidth = 6
+      ctx.strokeRect(9, 9, sign.width - 18, sign.height - 18)
+      ctx.fillStyle = '#f0d9a3'
+      ctx.font = 'bold 52px Georgia'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(shelf.title, sign.width / 2, sign.height / 2, sign.width - 45)
+      const map = new THREE.CanvasTexture(sign)
+      map.colorSpace = THREE.SRGBColorSpace
+      map.anisotropy = anisotropy
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 0.36),
+        new THREE.MeshBasicMaterial({ map }))
+      plaque.position.set(front, y + 2.83, z)
+      plaque.rotation.y = -side * Math.PI / 2
+      scene.add(plaque)
+    }
+    if (side < 0 && y === 0 && (z === 5 || z === 10)) {
+      // Set the two reading-nook cabinets apart from the plainer archive shelves.
+      for (const end of [-1, 1]) {
+        const facing = x + 0.46
+        const postZ = z + end * 1.31
+        box(facing, 1.36, postZ, 0.13, 2.56, 0.16, oak)
+        for (const trimY of [0.15, 2.54, 2.64]) box(facing + 0.03, trimY, postZ, 0.21, 0.075, 0.24, edge)
+      }
+      box(x + 0.44, 2.97, z, 0.26, 0.105, 2.96, panel)
+      box(x + 0.50, 3.04, z, 0.32, 0.054, 3.02, edge)
+    }
     for (const offset of [-1.4, 1.4]) {
       box(x - side * 0.38, y + 1.46, z + offset, 0.43, 2.92, 0.13, edge)
     }
@@ -272,6 +312,35 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   const daylight = new THREE.DirectionalLight(0xb0c9e6, 0.82)
   daylight.position.set(-5, 8, -5)
   scene.add(daylight)
+
+  // Reading nook between the new-works and frequently-read cabinets.
+  const nook = { x: -7.78, z: 7.48 }
+  box(nook.x, 2.32, nook.z, 0.035, 2.75, 1.57, blueGlass)
+  arch(0.79, 0.66, 0.15, 0.18, nook.x, 3.69, nook.z, stone, Math.PI / 2)
+  for (const z of [-0.79, -0.27, 0.27, 0.79]) box(nook.x + 0.04, 2.32, nook.z + z, 0.10, 2.77, 0.048, panel)
+  for (const y of [0.96, 1.67, 2.33, 2.99, 3.69]) box(nook.x + 0.045, y, nook.z, 0.11, 0.045, 1.60, panel)
+  box(nook.x + 0.08, 0.93, nook.z, 0.35, 0.11, 1.91, stone)
+  const nookLight = new THREE.SpotLight(0xcad8ea, 180, 8.5, 0.63, 0.75, 2)
+  nookLight.position.set(-7.39, 3.13, 7.45)
+  nookLight.target.position.set(-4.75, 0.45, 7.64)
+  scene.add(nookLight, nookLight.target)
+  box(-6.58, 0.82, 7.50, 1.12, 0.10, 1.41, panel, 'solid')
+  box(-6.58, 0.883, 7.50, 1.18, 0.035, 1.46, edge)
+  for (const x of [-6.99, -6.18]) for (const z of [6.96, 8.04]) {
+    box(x, 0.403, z, 0.10, 0.79, 0.095, oak)
+    box(x, 0.11, z, 0.125, 0.06, 0.12, panel)
+  }
+  box(-6.22, 0.821, 7.50, 0.11, 0.17, 1.14, oak)
+  for (const [index, material] of [spines[2], spines[0], leather].entries()) {
+    const y = 0.911 + index * 0.072
+    box(-6.69, y, 7.10, 0.35 - index * 0.025, 0.062, 0.39 - index * 0.024, material)
+    box(-6.518 - index * 0.012, y, 7.10, 0.012, 0.041, 0.35 - index * 0.024, paper)
+  }
+  box(-6.55, 0.905, 7.79, 0.36, 0.003, 0.29, paper, undefined, -0.14)
+  box(-6.65, 1.09, 7.79, 0.05, 0.33, 0.05, brass)
+  box(-6.65, 1.22, 7.79, 0.055, 0.18, 0.05, flame)
+  box(-5.48, 0.46, 7.57, 0.57, 0.09, 0.57, leather, 'solid')
+  for (const x of [-5.68, -5.28]) for (const z of [7.37, 7.77]) box(x, 0.23, z, 0.07, 0.46, 0.07, oak)
 
   const readingLight = new THREE.SpotLight(0xf9e0ba, 590, 17, 0.48, 0.48, 2)
   readingLight.position.set(-7, 6.3, 3.7)

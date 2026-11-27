@@ -96,3 +96,25 @@ Das Archivbuch hat eine Nahansicht, einen Umschlag und ein Inhaltsverzeichnis.
 Ergänzte Einträge mit der Exponat-ID `catalog-book` erhalten eigene Buchseiten.
 Der Globus hat eine Nahansicht. Ortswahl und Übergänge in historische Szenen
 sind dem späteren Ausbau vorbehalten.
+
+### Regale, Lesemodus und Vollbild
+
+Die beschrifteten Regale wählen Werke nach Datum, Titel, Ort, verknüpftem
+Schauplatz oder Lesefrequenz aus. `publishedAt` ist optional und hat das Format
+`JJJJ-MM-TT`. Einträge ohne Datum folgen den datierten Einträgen in umgekehrter
+Reihenfolge des Katalogs. »Häufig gelesen« zählt ausschließlich Buchöffnungen im
+lokalen Browser. Ein globales Ranking bräuchte einen gemeinsam genutzten Dienst.
+
+Mit den Pfeiltasten und Enter lässt sich ein Werk öffnen. Leere Zeilen in
+`answer` trennen Buchseiten. Quellen und historische Einordnung stehen auf
+der letzten Seite. Eine verknüpfte Szene mit Status `available` kann innerhalb
+der Halle geöffnet werden, sobald ihr Vue-Modul unter
+`apps/web/src/scenes/<szenen-id>.vue` vorhanden ist. Das Modul wird erst beim
+Öffnen geladen und beim Zurückkehren zum Buch abgebaut. Der Katalog enthält
+derzeit keine historischen Szenen oder Werke.
+
+Vollbild kann vor dem Betreten aktiviert werden. Wenn der Browser natives
+Vollbild nicht erlaubt, füllt die Halle das verfügbare Browserfenster. Auf
+Touchgeräten bewegt man sich mit den eingeblendeten Pfeiltasten und dreht
+die Ansicht durch Wischen. Ein anvisiertes Objekt lässt sich antippen oder
+über »Untersuchen« öffnen.

@@ -57,6 +57,8 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
   let target: string | null = null
   let lastFrame = 0
   let started = false
+  let touchMode = false
+  const lookAngles = new THREE.Euler(0, 0, 0, 'YXZ')
 
   function updateTarget(next: string | null) {
     if (target === next) return
@@ -74,7 +76,8 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       event.preventDefault()
       keys.add(event.code)
     }
-    if (event.code === 'KeyE' && !event.repeat) inspect()
+    if ((event.code === 'KeyE' || event.code === 'Enter') && !event.repeat) inspect()
+    if (event.code === 'Escape' && touchMode) stop()
   }
 
   const keyUp = (event: KeyboardEvent) => { keys.delete(event.code) }
@@ -158,25 +161,31 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
     renderer.render(scene, camera)
   }
 
-  controls.addEventListener('lock', () => {
+  function start() {
     restoreView(false)
     started = true
     lastFrame = performance.now()
     events.active(true)
     renderer.setAnimationLoop(frame)
-  })
-  controls.addEventListener('unlock', () => {
+  }
+
+  function stop() {
     started = false
+    touchMode = false
     clearKeys()
     updateTarget(null)
     renderer.setAnimationLoop(null)
     events.active(false)
-  })
+  }
+
+  controls.addEventListener('lock', start)
+  controls.addEventListener('unlock', () => { if (!touchMode) stop() })
   window.addEventListener('keydown', keyDown)
   window.addEventListener('keyup', keyUp)
   window.addEventListener('blur', clearKeys)
   document.addEventListener('pointerlockerror', pointerError)
-  canvas.addEventListener('click', inspect)
+  const mouseInspect = () => { if (!touchMode) inspect() }
+  canvas.addEventListener('click', mouseInspect)
 
   return {
     focus(id: string) {
@@ -185,7 +194,10 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       walkPose ??= { position: camera.position.clone(), rotation: camera.quaternion.clone() }
       // Aim a little below the object so the detail panel can sit underneath it.
       const shot = camera.clone()
-      if (id === 'orientation-globe') {
+      if (id.startsWith('shelf-')) {
+        shot.position.set(object.x - Math.sign(object.x) * 2.35, object.y + 0.12, object.z + 0.42)
+        shot.lookAt(object.x, object.y - 0.12, object.z)
+      } else if (id === 'orientation-globe') {
         shot.position.set(object.x + 0.44, object.y + 0.27, object.z + 1.55)
         shot.lookAt(object.x, object.y - 0.24, object.z)
       } else {
@@ -219,7 +231,12 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       displayBook(false)
       restoreView(true)
     },
-    enter() {
+    enter(touch: boolean) {
+      if (touch) {
+        touchMode = true
+        start()
+        return
+      }
       if (!canvas.requestPointerLock) return events.error()
       try {
         // Browsers return either a promise or undefined.
@@ -229,7 +246,20 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
         pointerError()
       }
     },
+    look(dx: number, dy: number) {
+      if (!started || !touchMode) return
+      lookAngles.setFromQuaternion(camera.quaternion)
+      lookAngles.y -= dx * 0.004
+      lookAngles.x = THREE.MathUtils.clamp(lookAngles.x - dy * 0.004, -1.49, 1.49)
+      camera.quaternion.setFromEuler(lookAngles)
+    },
+    setMovement(key: string, pressed: boolean) {
+      if (pressed && started && touchMode) keys.add(key)
+      else keys.delete(key)
+    },
+    inspect,
     pause() {
+      if (touchMode) stop()
       if (document.pointerLockElement === canvas) controls.unlock()
     },
     dispose() {
@@ -244,7 +274,7 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       window.removeEventListener('keyup', keyUp)
       window.removeEventListener('blur', clearKeys)
       document.removeEventListener('pointerlockerror', pointerError)
-      canvas.removeEventListener('click', inspect)
+      canvas.removeEventListener('click', mouseInspect)
       const usedMaterials = new Set<THREE.Material>()
       scene.traverse(object => {
         if (object instanceof THREE.Mesh) {
@@ -254,8 +284,10 @@ export function createRoom(host: HTMLElement, events: RoomEvents) {
       })
       const textures = new Set<THREE.Texture>()
       for (const material of usedMaterials) {
-        if (material instanceof THREE.MeshStandardMaterial) {
+        if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial) {
           if (material.map) textures.add(material.map)
+        }
+        if (material instanceof THREE.MeshStandardMaterial) {
           if (material.normalMap) textures.add(material.normalMap)
         }
         material.dispose()
