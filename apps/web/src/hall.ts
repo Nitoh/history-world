@@ -152,7 +152,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
       map.anisotropy = anisotropy
       const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 0.36),
         new THREE.MeshBasicMaterial({ map }))
-      plaque.position.set(front, y + 2.83, z)
+      plaque.position.set(front - side * 0.15, y + 2.83, z)
       plaque.rotation.y = -side * Math.PI / 2
       scene.add(plaque)
     }
@@ -259,7 +259,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   vault.position.set(0, 6.9 + addedClearance, 0)
   scene.add(vault)
   for (const z of [-13.5, -8.5, -3.5, 1.5, 6.5, 11.5]) {
-    arch(7.75, 3.1, 0.28, 0.3, 0, 6.92 + addedClearance, z, edge)
+    arch(7.75, 3.1, 0.28, 0.3, 0, 6.92 + addedClearance, z < 1 ? z + 2.5 : z, edge)
     for (const side of [-1, 1]) {
       const postHeight = z < 1 ? upperFloorHeight : 6.8 + addedClearance
       box(side * 7.78, postHeight / 2, z, 0.35, postHeight, 0.44, panel, 'solid')
@@ -343,6 +343,14 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
       const x = side * 7.81
       const turn = side * -Math.PI / 2
       box(x, 6.28 + addedClearance, z, 0.06, 1.71, 1.38, blueGlass)
+      const fan = new THREE.Shape()
+      fan.moveTo(0.69, 0)
+      fan.absellipse(0, 0, 0.69, 0.55, 0, Math.PI, false)
+      fan.closePath()
+      const fanlight = new THREE.Mesh(new THREE.ShapeGeometry(fan, 24), blueGlass)
+      fanlight.rotation.y = turn
+      fanlight.position.set(x - side * 0.012, 7.04 + addedClearance, z)
+      scene.add(fanlight)
       arch(0.69, 0.55, 0.14, 0.14, x, 7.04 + addedClearance, z, stone, turn)
       for (const inset of [-0.55, 0, 0.55]) box(x - side * 0.055, 6.28 + addedClearance, z + inset, 0.045, 1.72, 0.035, iron)
       for (const y of [5.43, 5.75, 6.35, 6.93, 7.13]) box(x - side * 0.065, y + addedClearance, z, 0.09, 0.038, 1.44, iron)
