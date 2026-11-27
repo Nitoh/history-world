@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { shelves } from './shelves'
+import { shelves, upperFloorHeight } from './shelves'
 import woodColor from './textures/wood.webp'
 import woodRelief from './textures/wood-normal.webp'
 import floorColor from './textures/floor.webp'
@@ -202,14 +202,16 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     scene.add(mesh)
   }
 
+  const addedClearance = upperFloorHeight - 3.12
+
   function rail(x: number, z: number, length: number, across = false) {
     const point = (offset: number) => [x + (across ? offset : 0), z + (across ? 0 : offset)] as const
-    box(x, 4.08, z, across ? length : 0.12, 0.12, across ? 0.12 : length, edge, 'solid')
-    box(x, 3.34, z, across ? length : 0.10, 0.085, across ? 0.10 : length, panel)
+    box(x, 4.08 + addedClearance, z, across ? length : 0.12, 0.12, across ? 0.12 : length, edge, 'solid')
+    box(x, 3.34 + addedClearance, z, across ? length : 0.10, 0.085, across ? 0.10 : length, panel)
     const count = Math.ceil(length / 0.32)
     for (let n = 0; n <= count; n++) {
       const [px, pz] = point(-length / 2 + n * length / count)
-      box(px, 3.68, pz, 0.045, 0.76, 0.045, iron)
+      box(px, 3.68 + addedClearance, pz, 0.045, 0.76, 0.045, iron)
     }
   }
 
@@ -244,9 +246,9 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   }
   for (const z of [-13.18, 10.58]) box(0, 0.044, z, 3.04, 0.008, 0.075, rugBorder)
 
-  for (const x of [-8, 8]) box(x, 3.5, 0, 0.32, 7.1, 30, plaster, 'solid')
-  for (const z of [-15, 15]) box(0, 5.5, z, 16, 11, 0.32, stone, 'solid')
-  box(0, 10.65, 0, 16.3, 0.25, 30, panel)
+  for (const x of [-8, 8]) box(x, (7.1 + addedClearance) / 2, 0, 0.32, 7.1 + addedClearance, 30, plaster, 'solid')
+  for (const z of [-15, 15]) box(0, (11 + addedClearance) / 2, z, 16, 11 + addedClearance, 0.32, stone, 'solid')
+  box(0, 10.65 + addedClearance, 0, 16.3, 0.25, 30, panel)
   // The barrel vault is a textured canopy underneath the roof.
   const vault = new THREE.Mesh(new THREE.CylinderGeometry(8.1, 8.1, 30, 48, 1, true, 0, Math.PI),
     mat(0x8f8174, stoneMap))
@@ -254,41 +256,42 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   vault.geometry.rotateX(-Math.PI / 2)
   vault.geometry.scale(1, 0.42, 1)
   vault.material.side = THREE.DoubleSide
-  vault.position.set(0, 6.9, 0)
+  vault.position.set(0, 6.9 + addedClearance, 0)
   scene.add(vault)
   for (const z of [-13.5, -8.5, -3.5, 1.5, 6.5, 11.5]) {
-    arch(7.75, 3.1, 0.28, 0.3, 0, 6.92, z, edge)
+    arch(7.75, 3.1, 0.28, 0.3, 0, 6.92 + addedClearance, z, edge)
     for (const side of [-1, 1]) {
-      box(side * 7.78, 3.5, z, 0.35, 7, 0.44, panel, 'solid')
-      box(side * 7.72, 6.68, z, 0.45, 0.25, 0.72, edge)
+      const postHeight = z < 1 ? upperFloorHeight : 6.8 + addedClearance
+      box(side * 7.78, postHeight / 2, z, 0.35, postHeight, 0.44, panel, 'solid')
+      if (z >= 1) box(side * 7.72, 6.68 + addedClearance, z, 0.45, 0.25, 0.72, edge)
     }
   }
 
   // A true upper room over the rear half of the hall. The open strip in
   // front of it keeps the stair landing in view and leaves the entry tall.
-  const upper = { front: 2.02, back: -14.85, height: 3.12, width: 15.88 }
+  const upper = { front: 2.02, back: -14.85, height: upperFloorHeight, width: 15.88 }
   finishedFloor(0, (upper.front + upper.back) / 2, upper.width, upper.front - upper.back, upper.height)
-  box(0, 2.94, upper.front, upper.width, 0.36, 0.22, panel)
-  box(0, 2.81, upper.front + 0.08, upper.width, 0.075, 0.23, edge)
+  box(0, 2.94 + addedClearance, upper.front, upper.width, 0.36, 0.22, panel)
+  box(0, 2.81 + addedClearance, upper.front + 0.08, upper.width, 0.075, 0.23, edge)
   rail(-1.29, upper.front, 13.22, true)
   for (const z of [-12.9, -10.4, -7.9, -5.4, -2.9, -0.4, 1.8]) {
-    box(0, 2.78, z, upper.width, 0.19, 0.23, oak)
-    box(0, 2.675, z, upper.width, 0.045, 0.28, edge)
+    box(0, 2.78 + addedClearance, z, upper.width, 0.19, 0.23, oak)
+    box(0, 2.675 + addedClearance, z, upper.width, 0.045, 0.28, edge)
   }
   for (const x of [-4.05, 4.05]) {
     for (const z of [-10.6, -4.5, 1.74]) {
-      box(x, 1.4, z, 0.34, 2.80, 0.34, oak, 'solid')
+      box(x, (2.80 + addedClearance) / 2, z, 0.34, 2.80 + addedClearance, 0.34, oak, 'solid')
       box(x, 0.14, z, 0.54, 0.28, 0.54, stone, 'solid')
-      box(x, 2.67, z, 0.6, 0.25, 0.6, edge)
+      box(x, 2.67 + addedClearance, z, 0.6, 0.25, 0.6, edge)
     }
   }
   for (let section = -4; section <= 4; section++) {
     const x = section * 1.7
-    box(x, 3.67, -14.76, 1.62, 1.1, 0.11, panel)
-    box(x, 3.68, -14.68, 1.31, 0.77, 0.08, oak)
-    box(x, 3.68, -14.62, 1.21, 0.67, 0.06, panel)
+    box(x, 3.67 + addedClearance, -14.76, 1.62, 1.1, 0.11, panel)
+    box(x, 3.68 + addedClearance, -14.68, 1.31, 0.77, 0.08, oak)
+    box(x, 3.68 + addedClearance, -14.62, 1.21, 0.67, 0.06, panel)
   }
-  box(0, 4.24, -14.63, 15.4, 0.11, 0.22, edge)
+  box(0, 4.24 + addedClearance, -14.63, 15.4, 0.11, 0.22, edge)
   for (const x of [-4.55, 0, 4.55]) {
     const opening = new THREE.Shape()
     opening.moveTo(-0.66, 0)
@@ -297,56 +300,58 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     opening.absellipse(0, 1.43, 0.66, 0.54, 0, Math.PI, false)
     opening.closePath()
     const glazing = new THREE.Mesh(new THREE.ShapeGeometry(opening, 30), blueGlass)
-    glazing.position.set(x, 4.93, -14.72)
+    glazing.position.set(x, 4.93 + addedClearance, -14.72)
     scene.add(glazing)
-    arch(0.66, 0.54, 0.14, 0.18, x, 6.36, -14.77, stone)
-    for (const side of [-1, 1]) box(x + side * 0.72, 5.64, -14.69, 0.15, 1.44, 0.20, stone)
+    arch(0.66, 0.54, 0.14, 0.18, x, 6.36 + addedClearance, -14.77, stone)
+    for (const side of [-1, 1]) box(x + side * 0.72, 5.64 + addedClearance, -14.69, 0.15, 1.44, 0.20, stone)
     for (const offset of [-0.34, 0, 0.34]) box(x + offset, 5.65, -14.58, 0.034, 1.44, 0.05, iron)
-    for (const y of [5.28, 5.64, 6, 6.36]) box(x, y, -14.58, 1.36, 0.03, 0.05, iron)
-    box(x, 4.88, -14.62, 1.75, 0.13, 0.33, stone)
+    for (const y of [5.28, 5.64 + addedClearance, 6, 6.36]) box(x, y + addedClearance, -14.58, 1.36, 0.03, 0.05, iron)
+    box(x, 4.88 + addedClearance, -14.62, 1.75, 0.13, 0.33, stone)
   }
   // Keep the rear central bay unobstructed as a landing for a future stair.
   for (const x of [-2.5, 2.5]) {
-    box(x, 3.57, -4.6, 0.9, 0.9, 2.25, oak, 'solid')
-    box(x, 4.04, -4.6, 1.02, 0.065, 2.4, edge, 'solid')
+    box(x, 3.57 + addedClearance, -4.6, 0.9, 0.9, 2.25, oak, 'solid')
+    box(x, 4.04 + addedClearance, -4.6, 1.02, 0.065, 2.4, edge, 'solid')
     for (const z of [-5.27, -4.49, -3.93]) {
-      box(x, 4.12, z, 0.28, 0.085, 0.37, spines[Math.floor(random() * spines.length)])
-      box(x, 4.17, z, 0.23, 0.024, 0.31, paper)
+      box(x, 4.12 + addedClearance, z, 0.28, 0.085, 0.37, spines[Math.floor(random() * spines.length)])
+      box(x, 4.17 + addedClearance, z, 0.23, 0.024, 0.31, paper)
     }
   }
-  for (let step = 0; step < 16; step++) {
-    const height = (step + 1) * 3.12 / 16
-    const z = 8.22 - step * 0.4
-    floor(6.58, z, 2.4, 0.401, height)
-    box(6.58, height - 0.19, z, 2.4, 0.24, 0.39, panel)
-    box(6.58, height - 0.035, z + 0.185, 2.42, 0.065, 0.046, edge)
+  const stepCount = 21
+  const tread = (8.42 - upper.front) / stepCount
+  for (let step = 0; step < stepCount; step++) {
+    const height = (step + 1) * upper.height / stepCount
+    const z = 8.42 - (step + 0.5) * tread
+    floor(6.58, z, 2.4, tread + 0.002, height)
+    box(6.58, height - 0.19, z, 2.4, 0.24, tread - 0.01, panel)
+    box(6.58, height - 0.035, z + tread / 2 - 0.015, 2.42, 0.065, 0.046, edge)
     box(5.38, height + 0.4, z, 0.045, 0.8, 0.045, iron)
-    box(5.38, height + 0.82, z, 0.11, 0.1, 0.42, edge)
+    box(5.38, height + 0.82, z, 0.11, 0.1, tread + 0.02, edge)
   }
 
   for (const side of [-1, 1]) {
     for (const z of [-11, -6, -1]) {
       bookshelf(side, z, 0)
-      bookshelf(side, z, 3.12)
+      bookshelf(side, z, upper.height)
     }
     if (side < 0) {
       bookshelf(side, 5, 0)
       bookshelf(side, 10, 0)
     }
     // Tall first-floor windows with stone surrounds and leaded panes.
-    for (const z of [-10.95, -5.95, -0.95, 4.05, 9.05]) {
+    for (const z of [-13.55, -8.5, -3.5, 4.05, 9.05]) {
       const x = side * 7.81
       const turn = side * -Math.PI / 2
-      box(x, 6.28, z, 0.06, 1.71, 1.38, blueGlass)
-      arch(0.69, 0.55, 0.14, 0.14, x, 7.04, z, stone, turn)
-      for (const inset of [-0.55, 0, 0.55]) box(x - side * 0.055, 6.28, z + inset, 0.045, 1.72, 0.035, iron)
-      for (const y of [5.43, 5.75, 6.35, 6.93, 7.13]) box(x - side * 0.065, y, z, 0.09, 0.038, 1.44, iron)
-      for (const inset of [-0.26, 0.26]) box(x - side * 0.025, 6.72, z + inset, 0.02, 0.28, 0.33, glass)
-      box(x - side * 0.11, 5.36, z, 0.22, 0.13, 1.57, stone)
+      box(x, 6.28 + addedClearance, z, 0.06, 1.71, 1.38, blueGlass)
+      arch(0.69, 0.55, 0.14, 0.14, x, 7.04 + addedClearance, z, stone, turn)
+      for (const inset of [-0.55, 0, 0.55]) box(x - side * 0.055, 6.28 + addedClearance, z + inset, 0.045, 1.72, 0.035, iron)
+      for (const y of [5.43, 5.75, 6.35, 6.93, 7.13]) box(x - side * 0.065, y + addedClearance, z, 0.09, 0.038, 1.44, iron)
+      for (const inset of [-0.26, 0.26]) box(x - side * 0.025, 6.72 + addedClearance, z + inset, 0.02, 0.28, 0.33, glass)
+      box(x - side * 0.11, 5.36 + addedClearance, z, 0.22, 0.13, 1.57, stone)
     }
   }
   for (const x of [-2.8, 0, 2.8]) {
-    const spring = 2.15
+    const spring = 2.42
     box(x, spring / 2, -14.73, 1.9, spring, 0.16, panel, 'solid')
     const door = new THREE.Shape()
     door.moveTo(-0.91, 0)
@@ -432,22 +437,22 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   }
 
   for (const z of [-9.8, -3.8, 2.2, 8.2]) {
-    if (z < 2) lamp(0, 2.49, z, 31)
-    box(0, 7.28, z, 0.05, 3.48, 0.05, iron)
+    if (z < 2) lamp(0, 2.49 + addedClearance, z, 31)
+    box(0, 7.28 + addedClearance, z, 0.05, 3.48, 0.05, iron)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.89, 0.035, 8, 40), brass)
     ring.rotation.x = Math.PI / 2
-    ring.position.set(0, 5.56, z)
+    ring.position.set(0, 5.56 + addedClearance, z)
     scene.add(ring)
     for (let n = 0; n < 8; n++) {
       const angle = n * Math.PI / 4
-      box(Math.cos(angle) * 0.86, 5.68, z + Math.sin(angle) * 0.86, 0.087, 0.2, 0.087, flame)
+      box(Math.cos(angle) * 0.86, 5.68 + addedClearance, z + Math.sin(angle) * 0.86, 0.087, 0.2, 0.087, flame)
     }
-    lamp(0, 5.58, z, 75)
+    lamp(0, 5.58 + addedClearance, z, 75)
   }
   scene.add(new THREE.HemisphereLight(0xd1dbe1, 0x7e5b47, 1.15))
   const upperLight = new THREE.SpotLight(0xcbdcf0, 265, 18, 0.69, 0.7, 2)
-  upperLight.position.set(-7.2, 6.65, -5.6)
-  upperLight.target.position.set(1, 3.15, -7.5)
+  upperLight.position.set(-7.2, 6.65 + addedClearance, -5.6)
+  upperLight.target.position.set(1, upper.height + 0.03, -7.5)
   scene.add(upperLight, upperLight.target)
   const daylight = new THREE.DirectionalLight(0xb0c9e6, 0.82)
   daylight.position.set(-5, 8, -5)
@@ -523,7 +528,9 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     const z = 0.4
     box(x, 1.16, z, 1.10, 0.035, 0.89, rug)
     lamp(x, 2.54, z - 0.59, 22)
-    box(x, 3.8, z - 0.59, 0.05, 2.39, 0.05, iron)
+    const stemBottom = 2.67
+    const stemTop = upper.height - 0.24
+    box(x, (stemTop + stemBottom) / 2, z - 0.59, 0.05, stemTop - stemBottom, 0.05, iron)
     if (id === 'catalog-book') {
       box(x, 1.21, z, 0.69, 0.045, 0.56, leather, id)
       box(x, 1.28, z, 0.63, 0.11, 0.51, paper, id)
