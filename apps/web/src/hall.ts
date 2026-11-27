@@ -1,0 +1,335 @@
+import * as THREE from 'three'
+
+interface Surface {
+  x: number
+  z: number
+  width: number
+  depth: number
+  height: number
+}
+
+export function buildHall(scene: THREE.Scene) {
+  const solids: THREE.Mesh[] = []
+  const obstacles: THREE.Box3[] = []
+  const exhibits: Record<string, THREE.Vector3> = {}
+  const surfaces: Surface[] = []
+  const batches = new Map<THREE.Material, THREE.Matrix4[]>()
+  const block = new THREE.BoxGeometry()
+  const stamp = new THREE.Object3D()
+  let seed = 7283
+  const random = () => {
+    seed = (1664525 * seed + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+
+  function texture(kind: 'wood' | 'stone' | 'rug') {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 256
+    const ctx = canvas.getContext('2d')!
+    const pixels = ctx.createImageData(256, 256)
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < 256; x++) {
+        const grain = kind === 'wood'
+          ? Math.sin(x * 0.8 + 2 * Math.sin(y * 0.023)) * 18 + Math.sin(x * 0.18 + y * 0.018) * 19
+          : kind === 'stone'
+            ? Math.sin(x * 0.06 + y * 0.042) * Math.sin(y * 0.075) * 17
+            : (x % 3 === 0 || y % 3 === 0 ? -34 : 2)
+        const brightness = 197 + grain - random() * 26
+        const offset = (y * 256 + x) * 4
+        pixels.data.set([brightness, brightness, brightness, 255], offset)
+      }
+    }
+    ctx.putImageData(pixels, 0, 0)
+    const result = new THREE.CanvasTexture(canvas)
+    result.colorSpace = THREE.SRGBColorSpace
+    result.anisotropy = 4
+    return result
+  }
+
+  const woodMap = texture('wood')
+  const stoneMap = texture('stone')
+  const clothMap = texture('rug')
+  const mat = (color: number, map?: THREE.Texture, metalness = 0) =>
+    new THREE.MeshStandardMaterial({ color, map: map ?? null, roughness: metalness ? 0.46 : 0.86, metalness })
+  const oak = mat(0x614027, woodMap)
+  const panel = mat(0x39271f, woodMap)
+  const edge = mat(0x8a6140, woodMap)
+  const stone = mat(0x92806d, stoneMap)
+  const plaster = mat(0xaca397, stoneMap)
+  const brass = mat(0xc69a53, undefined, 0.48)
+  const iron = mat(0x292826)
+  const paper = mat(0xdfbf8c, stoneMap)
+  const leather = mat(0x74352c, clothMap)
+  const rug = mat(0x60332d, clothMap)
+  const rugBorder = mat(0xab8150, clothMap)
+  const flame = new THREE.MeshBasicMaterial({ color: 0xffcf7e })
+  const glass = new THREE.MeshBasicMaterial({ color: 0xa6c3d1 })
+  const blueGlass = new THREE.MeshBasicMaterial({ color: 0x799aaf })
+  const spines = [0x873f30, 0x554c2e, 0x33504b, 0x8b7146, 0x543d45, 0x686056].map(color => mat(color, clothMap))
+
+  function box(x: number, y: number, z: number, width: number, height: number, depth: number,
+    material: THREE.Material, role?: string, turn = 0) {
+    if (!role) {
+      stamp.position.set(x, y, z)
+      stamp.rotation.set(0, turn, 0)
+      stamp.scale.set(width, height, depth)
+      stamp.updateMatrix()
+      if (!batches.has(material)) batches.set(material, [])
+      batches.get(material)!.push(stamp.matrix.clone())
+      return
+    }
+    const mesh = new THREE.Mesh(block, material)
+    mesh.position.set(x, y, z)
+    mesh.rotation.y = turn
+    mesh.scale.set(width, height, depth)
+    scene.add(mesh)
+    if (role === 'solid') obstacles.push(new THREE.Box3().setFromObject(mesh))
+    else mesh.userData.exhibitId = role
+    solids.push(mesh)
+  }
+
+  function floor(x: number, z: number, width: number, depth: number, height: number) {
+    surfaces.push({ x, z, width, depth, height })
+    box(x, height - 0.12, z, width, 0.24, depth, oak)
+  }
+
+  function bookshelf(side: number, z: number, y: number) {
+    const x = side * 7.25
+    box(x, y + 1.42, z, 0.95, 2.84, 2.72, panel, 'solid')
+    for (const offset of [-1.4, 1.4]) {
+      box(x - side * 0.38, y + 1.46, z + offset, 0.43, 2.92, 0.13, edge)
+    }
+    for (let shelf = 0; shelf < 5; shelf++) {
+      const level = y + 0.28 + shelf * 0.49
+      box(x - side * 0.31, level, z, 0.72, 0.075, 2.85, edge)
+      let cursor = z - 1.28
+      while (cursor < z + 1.15) {
+        const width = 0.065 + random() * 0.12
+        const height = 0.23 + random() * 0.15
+        const front = x - side * (0.48 + random() * 0.1)
+        box(front, level + 0.04 + height / 2, cursor, 0.21, height, width, spines[Math.floor(random() * spines.length)])
+        for (const band of [0.22, 0.77]) {
+          if (random() > 0.35) box(front - side * 0.108, level + 0.04 + height * band, cursor, 0.012, 0.012, width * 0.8, brass)
+        }
+        cursor += width + random() * 0.049
+      }
+    }
+    box(x - side * 0.25, y + 2.83, z, 0.89, 0.15, 2.95, edge)
+  }
+
+  function arch(radius: number, rise: number, thickness: number, depth: number,
+    x: number, y: number, z: number, material: THREE.Material, turn = 0) {
+    const shape = new THREE.Shape()
+    shape.moveTo(radius + thickness, 0)
+    shape.absellipse(0, 0, radius + thickness, rise + thickness, 0, Math.PI, false)
+    shape.lineTo(-radius, 0)
+    shape.absellipse(0, 0, radius, rise, Math.PI, 0, true)
+    shape.closePath()
+    const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 30 }), material)
+    mesh.position.set(x, y, z)
+    mesh.rotation.y = turn
+    scene.add(mesh)
+  }
+
+  function rail(x: number, z: number, length: number, across = false) {
+    const point = (offset: number) => [x + (across ? offset : 0), z + (across ? 0 : offset)] as const
+    box(x, 4.08, z, across ? length : 0.12, 0.12, across ? 0.12 : length, edge, 'solid')
+    box(x, 3.34, z, across ? length : 0.10, 0.085, across ? 0.10 : length, panel)
+    const count = Math.ceil(length / 0.32)
+    for (let n = 0; n <= count; n++) {
+      const [px, pz] = point(-length / 2 + n * length / count)
+      box(px, 3.68, pz, 0.045, 0.76, 0.045, iron)
+    }
+  }
+
+  scene.background = new THREE.Color(0x252020)
+  scene.fog = new THREE.FogExp2(0x302720, 0.026)
+  floor(0, 0, 16, 30, 0)
+  for (let column = 0; column < 38; column++) {
+    const x = -7.8 + column * 0.42
+    for (let row = 0; row < 10; row++) {
+      const z = -13.5 + row * 3
+      box(x, 0.007, z, 0.413, 0.015, 2.985, (column + row * 3) % 7 < 2 ? edge : oak)
+    }
+  }
+  box(0, 0.027, -1.3, 3.15, 0.031, 24.1, rug)
+  for (const x of [-1.48, 1.48]) {
+    box(x, 0.044, -1.3, 0.075, 0.008, 23.85, rugBorder)
+    box(x * 0.93, 0.044, -1.3, 0.027, 0.008, 23.85, rugBorder)
+  }
+  for (const z of [-13.18, 10.58]) box(0, 0.044, z, 3.04, 0.008, 0.075, rugBorder)
+
+  for (const x of [-8, 8]) box(x, 3.5, 0, 0.32, 7.1, 30, plaster, 'solid')
+  for (const z of [-15, 15]) box(0, 5.5, z, 16, 11, 0.32, stone, 'solid')
+  box(0, 10.65, 0, 16.3, 0.25, 30, panel)
+  // The barrel vault is a textured canopy underneath the roof.
+  const vault = new THREE.Mesh(new THREE.CylinderGeometry(8.1, 8.1, 30, 48, 1, true, 0, Math.PI),
+    mat(0x8f8174, stoneMap))
+  vault.geometry.rotateY(-Math.PI / 2)
+  vault.geometry.rotateX(-Math.PI / 2)
+  vault.geometry.scale(1, 0.42, 1)
+  vault.material.side = THREE.DoubleSide
+  vault.position.set(0, 6.9, 0)
+  scene.add(vault)
+  for (const z of [-13.5, -8.5, -3.5, 1.5, 6.5, 11.5]) {
+    arch(7.75, 3.1, 0.28, 0.3, 0, 6.92, z, edge)
+    for (const side of [-1, 1]) {
+      box(side * 7.78, 3.5, z, 0.35, 7, 0.44, panel, 'solid')
+      box(side * 7.72, 6.68, z, 0.45, 0.25, 0.72, edge)
+    }
+  }
+
+  floor(-6.58, -5.8, 2.82, 18.1, 3.12)
+  floor(6.58, -6.40, 2.82, 16.9, 3.12)
+  floor(0, -13.75, 10.34, 2.2, 3.12)
+  rail(-5.17, -4.75, 16)
+  rail(5.17, -5.39, 14.75)
+  rail(0, -12.65, 10.3, true)
+  rail(-6.56, 3.25, 2.79, true)
+  for (let step = 0; step < 16; step++) {
+    const height = (step + 1) * 3.12 / 16
+    const z = 8.22 - step * 0.4
+    floor(6.58, z, 2.4, 0.401, height)
+    box(6.58, height - 0.19, z, 2.4, 0.24, 0.39, panel)
+    box(6.58, height - 0.035, z + 0.185, 2.42, 0.065, 0.046, edge)
+    box(5.38, height + 0.4, z, 0.045, 0.8, 0.045, iron)
+    box(5.38, height + 0.82, z, 0.11, 0.1, 0.42, edge)
+  }
+
+  for (const side of [-1, 1]) {
+    for (const z of [-11, -6, -1]) {
+      bookshelf(side, z, 0)
+      bookshelf(side, z, 3.12)
+    }
+    if (side < 0) {
+      bookshelf(side, 5, 0)
+      bookshelf(side, 10, 0)
+    }
+    // Tall first-floor windows with stone surrounds and leaded panes.
+    for (const z of [-10.95, -5.95, -0.95, 4.05, 9.05]) {
+      const x = side * 7.81
+      const turn = side * -Math.PI / 2
+      box(x, 6.28, z, 0.06, 1.71, 1.38, blueGlass)
+      arch(0.69, 0.55, 0.14, 0.14, x, 7.04, z, stone, turn)
+      for (const inset of [-0.55, 0, 0.55]) box(x - side * 0.055, 6.28, z + inset, 0.045, 1.72, 0.035, iron)
+      for (const y of [5.43, 5.75, 6.35, 6.93, 7.13]) box(x - side * 0.065, y, z, 0.09, 0.038, 1.44, iron)
+      for (const inset of [-0.26, 0.26]) box(x - side * 0.025, 6.72, z + inset, 0.02, 0.28, 0.33, glass)
+      box(x - side * 0.11, 5.36, z, 0.22, 0.13, 1.57, stone)
+    }
+  }
+  for (const x of [-2.8, 0, 2.8]) {
+    box(x, 2.02, -14.72, 2.35, 4.04, 0.16, panel, 'solid')
+    box(x, 1.94, -14.61, 1.97, 3.53, 0.11, oak)
+    for (const y of [0.81, 2.61]) box(x, y, -14.54, 1.74, 0.065, 0.1, edge)
+    arch(0.94, 0.7, 0.2, 0.16, x, 3.81, -14.7, stone)
+    box(x + 0.52, 1.31, -14.46, 0.1, 0.1, 0.1, brass)
+  }
+
+  function lamp(x: number, y: number, z: number, intensity: number) {
+    box(x, y, z, 0.14, 0.24, 0.14, flame)
+    box(x, y - 0.15, z, 0.23, 0.085, 0.23, brass)
+    box(x, y + 0.14, z, 0.22, 0.065, 0.22, brass)
+    const light = new THREE.PointLight(0xffb564, intensity, 11, 2)
+    light.position.set(x, y, z)
+    scene.add(light)
+  }
+
+  for (const z of [-9.8, -3.8, 2.2, 8.2]) {
+    box(0, 7.28, z, 0.05, 3.48, 0.05, iron)
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.89, 0.035, 8, 40), brass)
+    ring.rotation.x = Math.PI / 2
+    ring.position.set(0, 5.56, z)
+    scene.add(ring)
+    for (let n = 0; n < 8; n++) {
+      const angle = n * Math.PI / 4
+      box(Math.cos(angle) * 0.86, 5.68, z + Math.sin(angle) * 0.86, 0.087, 0.2, 0.087, flame)
+    }
+    lamp(0, 5.58, z, 75)
+  }
+  scene.add(new THREE.HemisphereLight(0xd1dbe1, 0x7e5b47, 1.48))
+  const daylight = new THREE.DirectionalLight(0xb0c9e6, 1.9)
+  daylight.position.set(-5, 8, -5)
+  scene.add(daylight)
+
+  for (const [x, id] of [[-2.43, 'catalog-book'], [2.43, 'orientation-globe']] as const) {
+    const z = 0.4
+    box(x, 0.14, z, 1.19, 0.28, 0.97, panel, 'solid')
+    box(x, 0.61, z, 1.01, 0.89, 0.82, oak, 'solid')
+    box(x, 1.08, z, 1.28, 0.13, 1.04, edge, 'solid')
+    box(x, 1.16, z, 1.10, 0.035, 0.89, rug)
+    lamp(x, 2.54, z - 0.59, 22)
+    box(x, 3.8, z - 0.59, 0.05, 2.39, 0.05, iron)
+    if (id === 'catalog-book') {
+      box(x, 1.21, z, 0.69, 0.045, 0.56, leather, id)
+      box(x, 1.28, z, 0.63, 0.11, 0.51, paper, id)
+      box(x, 1.35, z, 0.69, 0.037, 0.56, leather, id)
+      for (const dx of [-0.27, 0.27]) {
+        for (const dz of [-0.21, 0.21]) box(x + dx, 1.374, z + dz, 0.075, 0.017, 0.075, brass, id)
+      }
+      exhibits[id] = new THREE.Vector3(x, 1.32, z)
+    } else {
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.32, 40, 28), mat(0x526751, stoneMap))
+      globe.position.set(x, 1.61, z)
+      globe.userData.exhibitId = id
+      scene.add(globe)
+      solids.push(globe)
+      exhibits[id] = globe.position.clone()
+      const rings = [0, Math.PI / 2, Math.PI / 3]
+      for (const tilt of rings) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.337, 0.009, 8, 48), brass)
+        ring.rotation.set(tilt, tilt / 2, 0.25)
+        ring.position.copy(globe.position)
+        ring.userData.exhibitId = id
+        scene.add(ring)
+        solids.push(ring)
+      }
+      box(x, 1.21, z, 0.22, 0.15, 0.22, brass, id)
+    }
+  }
+
+  const closedBook = solids.filter(mesh => mesh.userData.exhibitId === 'catalog-book')
+  const openBook = new THREE.Group()
+  openBook.position.set(-2.43, 1.18, 0.4)
+  openBook.visible = false
+  scene.add(openBook)
+  function leaf(parent: THREE.Object3D, x: number, y: number, width: number, height: number,
+    depth: number, material: THREE.Material, z = 0) {
+    const mesh = new THREE.Mesh(block, material)
+    mesh.position.set(x, y, z)
+    mesh.scale.set(width, height, depth)
+    parent.add(mesh)
+  }
+
+  const ink = mat(0x806248)
+  for (const side of [-1, 1]) {
+    const folio = new THREE.Group()
+    folio.rotation.z = side * -0.12
+    openBook.add(folio)
+    leaf(folio, side * 0.239, 0.058, 0.50, 0.047, 0.57, leather)
+    leaf(folio, side * 0.228, 0.11, 0.46, 0.067, 0.53, paper)
+    for (let line = 0; line < 11; line++) {
+      leaf(folio, side * 0.228, 0.145, line === 0 ? 0.21 : 0.32 - (line % 4) * 0.019,
+        0.002, line === 0 ? 0.015 : 0.006, ink, -0.181 + line * 0.035)
+    }
+  }
+  const turnLeaf = new THREE.Group()
+  turnLeaf.position.y = 0.15
+  turnLeaf.visible = false
+  leaf(turnLeaf, 0.222, 0, 0.444, 0.009, 0.51, paper)
+  openBook.add(turnLeaf)
+
+  function displayBook(open: boolean, leafAngle?: number) {
+    for (const mesh of closedBook) mesh.visible = !open
+    openBook.visible = open
+    turnLeaf.visible = leafAngle !== undefined
+    turnLeaf.rotation.z = leafAngle ?? 0
+  }
+
+  for (const [material, matrices] of batches) {
+    const mesh = new THREE.InstancedMesh(block, material, matrices.length)
+    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix))
+    scene.add(mesh)
+  }
+
+  return { solids, obstacles, surfaces, exhibits, displayBook }
+}

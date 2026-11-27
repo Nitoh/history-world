@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scenes": [
-    {"id": "archive-room", "title": "Das Archivzimmer", "status": "available"}
+    {"id": "archive-room", "title": "Die Archivhalle", "status": "available"}
   ],
   "exhibits": [
     {
@@ -13,7 +13,7 @@
     {
       "id": "orientation-globe",
       "title": "Der Orientierungsglobus",
-      "description": "Historische Themen bekommen einen Ort und einen Zeitraum. Epochenbezeichnungen können je nach Region etwas anderes meinen. Dieser Globus ist ein frei gestaltetes Objekt des Archivzimmers.",
+      "description": "Historische Themen bekommen einen Ort und einen Zeitraum. Epochenbezeichnungen können je nach Region etwas anderes meinen. Dieser Globus ist ein frei gestaltetes Objekt der Archivhalle.",
       "sceneId": "archive-room"
     }
   ],

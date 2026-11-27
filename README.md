@@ -1,6 +1,6 @@
 # History World
 
-Ein begehbares Archiv für Fragen zur Geschichte. Das Archivzimmer enthält ein
+Ein begehbares Archiv für Fragen zur Geschichte. Die Archivhalle enthält ein
 Archivbuch und einen Orientierungsglobus. Beide erklären, wie die Sammlung
 wächst. Die Wissensübersicht startet mit null historischen Einträgen.
 
@@ -46,14 +46,14 @@ Katalog und TypeScript und schreibt die Website nach `apps/web/dist`.
    Committe die Änderung. Nach der Veröffentlichung erscheint der Eintrag
    automatisch in der Übersicht und bei seinen verknüpften Exponaten.
 
-Besucher können über die Übersicht lesen und über das Archivzimmer auf
+Besucher können über die Übersicht lesen und über die Archivhalle auf
 verknüpfte Einträge stoßen. Erst veröffentlichungsreife Inhalte ins öffentliche
 Repository übernehmen. Bei einer späteren Änderung am Datenformat die
 `schemaVersion`, den Prüfer und die Typen gemeinsam anpassen.
 
 ## Assets und Lizenzen
 
-Die Geometrie des ersten Raums wird im Quellcode erzeugt. Die Seite verwendet
+Geometrie und Oberflächen der Halle werden im Quellcode erzeugt. Die Seite verwendet
 Systemschriften und bindet keine externen Bilder, Modelle oder Klänge ein.
 Vor dem Einbau fremder Assets pro Datei Quelle, Urheber, Lizenz, nötige
 Namensnennung und Änderungen dokumentieren. Für öffentliche Szenen nur Assets
@@ -72,3 +72,19 @@ Unter **Settings → Pages → Build and deployment → Source** muss
 `master` und veröffentlicht Pushes auf `master`. Er kann auf diesem Branch
 auch manuell unter **Actions** gestartet werden. Der vorgesehene Pfad ist
 `https://nitoh.github.io/history-world/`.
+
+### Die Halle erweitern
+
+`hall.ts` erstellt die Halle, registriert begehbare Flächen mit ihrer Höhe und
+liefert Kollisionskörper sowie Zielpunkte für Exponate. `room.ts` steuert
+Bewegung, Sichtprüfung und die Kamera. Die Galerie zeigt, wie Flächen
+verschiedener Höhen durch eine Folge kurzer Stufen verbunden werden können.
+Für einen Anbau oder Keller eine der hinteren Türnischen öffnen, die umgebenden
+Kollisionskörper anpassen und den Übergang mit Flächen in erreichbarer
+Schritthöhe verbinden. Für einen eigenständigen historischen Schauplatz
+eine Szene im Katalog registrieren und später einen eigenen Einstieg anbinden.
+
+Das Archivbuch hat eine Nahansicht, einen Umschlag und ein Inhaltsverzeichnis.
+Ergänzte Einträge mit der Exponat-ID `catalog-book` erhalten eigene Buchseiten.
+Der Globus hat eine Nahansicht. Ortswahl und Übergänge in historische Szenen
+sind dem späteren Ausbau vorbehalten.

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { entries, exhibits, scenes, type Exhibit } from './archive'
 import { createRoom } from './room'
 
 const host = ref<HTMLElement>()
+const bookPage = ref(0)
 const enterButton = ref<HTMLButtonElement>()
 const exhibitDialog = ref<HTMLDialogElement>()
 const archiveHeading = ref<HTMLElement>()
@@ -15,15 +16,29 @@ const target = ref<string | null>(null)
 const selected = ref<Exhibit>()
 const aimedAt = computed(() => exhibits.find(exhibit => exhibit.id === target.value))
 const related = computed(() => entries.filter(entry => selected.value && entry.exhibitIds.includes(selected.value.id)))
+const book = computed(() => selected.value?.id === 'catalog-book')
+const currentEntry = computed(() => related.value[bookPage.value - 2])
+const lastPage = computed(() => 1 + related.value.length)
+
+function turnPage(offset: number) {
+  bookPage.value = Math.min(lastPage.value, Math.max(0, bookPage.value + offset))
+}
+
 let room: ReturnType<typeof createRoom> | undefined
 let previousFocus: HTMLElement | null = null
+watch(bookPage, page => room?.setBookPage(page))
 
 async function inspect(id: string) {
   const exhibit = exhibits.find(item => item.id === id)
   if (!exhibit) return
-  previousFocus = active.value ? null : document.activeElement instanceof HTMLElement ? document.activeElement : null
+  previousFocus = !active.value && document.activeElement instanceof HTMLElement ? document.activeElement : null
   selected.value = exhibit
+  bookPage.value = 0
   room?.pause()
+  if (room) {
+    host.value?.scrollIntoView({ block: 'center' })
+    room.focus(id)
+  }
   await nextTick()
   if (exhibitDialog.value && !exhibitDialog.value.open) exhibitDialog.value.showModal()
 }
@@ -31,6 +46,7 @@ async function inspect(id: string) {
 async function restoreFocus() {
   if (exhibitDialog.value?.open || selected.value === undefined) return
   selected.value = undefined
+  room?.restoreView()
   await nextTick()
   const focus = previousFocus ?? enterButton.value
   previousFocus = null
@@ -79,15 +95,15 @@ onBeforeUnmount(() => room?.dispose())
   <main id="start">
     <section class="room" aria-labelledby="room-title">
       <div ref="host" class="room-canvas"></div>
-      <div v-if="!active" class="room-intro">
-        <h1 id="room-title">Das Archivzimmer</h1>
-        <p>Geh zu einem Exponat und finde heraus, was es mit dem Archiv zu tun hat.</p>
+      <div v-if="!active && !selected" class="room-intro">
+        <h1 id="room-title">Die Archivhalle</h1>
+        <p>Folge dem Mittelgang zu den Exponaten oder nimm die Treppe rechts zur Galerie.</p>
         <button v-if="ready" ref="enterButton" class="primary" @click="enter">
           {{ visited ? 'Raum fortsetzen' : 'Raum betreten' }}
         </button>
         <p v-if="roomError" role="status">{{ roomError }}</p>
       </div>
-      <h1 v-else id="room-title" class="sr-only">Das Archivzimmer</h1>
+      <h1 v-else id="room-title" class="sr-only">Die Archivhalle</h1>
       <div v-if="active" class="aim" :class="{ 'has-target': aimedAt }" aria-hidden="true">+</div>
       <div v-if="active && aimedAt" class="target" role="status">{{ aimedAt.title }} · E oder Klick</div>
     </section>
@@ -97,7 +113,7 @@ onBeforeUnmount(() => room?.dispose())
     </div>
 
     <section class="collection" aria-labelledby="collection-title">
-      <h2 id="collection-title">Exponate im Raum</h2>
+      <h2 id="collection-title">Exponate in der Halle</h2>
       <div class="exhibits">
         <button v-for="exhibit in exhibits" :key="exhibit.id" class="exhibit" @click="inspect(exhibit.id)">
           {{ exhibit.title }} <span aria-hidden="true">↗</span>
@@ -134,13 +150,44 @@ onBeforeUnmount(() => room?.dispose())
       </article>
     </section>
 
-    <dialog ref="exhibitDialog" aria-labelledby="exhibit-title" @close="restoreFocus">
+    <dialog ref="exhibitDialog" :class="{ 'exhibit-focus': ready }" aria-labelledby="exhibit-title"
+      @close="restoreFocus" @keydown.left.prevent="book && turnPage(-1)" @keydown.right.prevent="book && turnPage(1)">
       <template v-if="selected">
         <h2 id="exhibit-title">{{ selected.title }}</h2>
-        <p>{{ selected.description }}</p>
-        <ul v-if="related.length">
-          <li v-for="entry in related" :key="entry.id"><a :href="'#thema-' + entry.id" @click="exhibitDialog?.close()">{{ entry.title }}</a></li>
-        </ul>
+        <template v-if="book">
+          <section class="book-spread" :class="{ 'book-cover': bookPage === 0 }" aria-live="polite">
+            <template v-if="bookPage === 0">
+              <h3>Katalog der Sammlung</h3>
+              <p>{{ selected.description }}</p>
+            </template>
+            <template v-else-if="bookPage === 1">
+              <h3>Inhaltsverzeichnis</h3>
+              <p v-if="!related.length">Die Sammlung wartet auf ihren ersten historischen Eintrag.</p>
+              <ol v-else>
+                <li v-for="(entry, index) in related" :key="entry.id">
+                  <button class="page-link" @click="bookPage = index + 2">{{ entry.title }}</button>
+                </li>
+              </ol>
+            </template>
+            <template v-else-if="currentEntry">
+              <h3>{{ currentEntry.title }}</h3>
+              <p>{{ currentEntry.place }} · {{ currentEntry.period }}</p>
+              <p>{{ currentEntry.question }}</p>
+              <a :href="'#thema-' + currentEntry.id" @click="exhibitDialog?.close()">Eintrag und Quellen lesen</a>
+            </template>
+          </section>
+          <nav class="book-nav" aria-label="Archivbuch blättern">
+            <button :disabled="bookPage === 0" @click="turnPage(-1)">Zurück</button>
+            <span>{{ bookPage + 1 }} / {{ lastPage + 1 }}</span>
+            <button :disabled="bookPage === lastPage" @click="turnPage(1)">{{ bookPage === 0 ? 'Aufschlagen' : 'Weiter' }}</button>
+          </nav>
+        </template>
+        <template v-else>
+          <p>{{ selected.description }}</p>
+          <ul v-if="related.length">
+            <li v-for="entry in related" :key="entry.id"><a :href="'#thema-' + entry.id" @click="exhibitDialog?.close()">{{ entry.title }}</a></li>
+          </ul>
+        </template>
         <div class="dialog-actions">
           <a href="#wissen" @click="showArchive">Zur Wissensübersicht</a>
           <form method="dialog"><button class="primary" autofocus>Schließen</button></form>
@@ -148,5 +195,5 @@ onBeforeUnmount(() => room?.dispose())
       </template>
     </dialog>
   </main>
-  <footer>Die Darstellung des Archivzimmers ist frei gestaltet.</footer>
+  <footer>Die Archivhalle ist frei gestaltet.</footer>
 </template>
