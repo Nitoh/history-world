@@ -22,6 +22,7 @@ const stations = {
   potter: { title: 'Verkäufer von Tonware', text: 'Hier stehen Krüge und Schalen zur Auswahl. Figur und Warenangebot sind für diesen Rundgang gestaltet.' },
   'fruit-seller': { title: 'Obsthändlerin', text: 'Ich lege die Früchte so aus, dass meine Kundschaft sie sehen kann. Die Auslage ist eine szenische Ergänzung.' },
   porter: { title: 'Lastenträger auf dem Markt', text: 'Waren mussten zwischen Schiff, Speicher und Markt bewegt werden. Dieser Lastenträger ist eine erfundene Figur, die diese Arbeit veranschaulicht.' },
+  monk: { title: 'Ordensbruder auf dem Markt', text: 'Der Ordensbruder ist eine erfundene Figur. Klöster und geistliche Gemeinschaften gehörten zum Stadtleben im mittelalterlichen Lübeck.' },
   shopper: { title: 'Käuferin aus der Stadt', text: 'Regionale Märkte verbanden Stadt und Umland. Die Käuferin und ihr Weg sind für die Szene erfunden.' },
   journeyman: { title: 'Handwerksgeselle', text: 'Handwerk prägte die mittelalterliche Stadt. Der Geselle und sein Weg dienen der Veranschaulichung.' },
   'town-gate': { title: 'Bewachtes Stadttor', text: 'Der Durchgang ist geschlossen. Später führt dieses Tor zu weiteren Schauplätzen. Das heutige Lübecker Burgtor entstand 1444 anstelle eines romanischen Tores. Dieser Rundbogenbau veranschaulicht den älteren Tortyp. Maße, Dach und Standort am Spielmarkt sind rekonstruiert.' },

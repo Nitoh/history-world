@@ -35,6 +35,7 @@ const voices: Record<string, [string, number, number]> = {
   potter: ['Hier findet Ihr Krüge und Schalen.', .88, .87],
   'fruit-seller': ['Seht Euch die Auslage an. Welchen Apfel möchtet Ihr?', 1.21, .98],
   porter: ['Die Waren müssen vom Schiff zum Speicher und dann hierher.', .82, .94],
+  monk: ['Guten Morgen. Ich bin auf dem Weg durch die Stadt.', .83, .93],
   shopper: ['Ich sehe mich nach Waren aus dem Umland um.', 1.16, .88],
   journeyman: ['Ich bin Handwerksgeselle. Heute führt mich mein Weg über den Markt.', 1.01, .99],
 }
@@ -125,7 +126,7 @@ onBeforeUnmount(() => { closed = true; closeDialogue(); world?.dispose() })
       <h2>Markt in Lübeck</h2>
       <p>{{ setting }}</p>
       <small v-if="!active">{{ settingNote }}</small>
-      <small v-if="!active">Grundfigur von Grab3D · <a href="https://grab3d.com/models/characters/medieval-villager/" target="_blank" rel="noreferrer">CC0</a></small>
+      <small v-if="!active">Figurenmodelle · <a href="https://grab3d.com/models/characters/medieval-villager/" target="_blank" rel="noreferrer">Grab3D</a> · <a href="https://opengameart.org/content/bartender" target="_blank" rel="noreferrer">Bartender</a> · <a href="https://opengameart.org/content/old-lady" target="_blank" rel="noreferrer">Old Lady</a> · <a href="https://opengameart.org/content/monk" target="_blank" rel="noreferrer">Monk</a></small>
       <p v-if="!active && context" class="context">{{ context }}</p>
       <p v-if="unavailable">Der 3D-Schauplatz konnte auf diesem Gerät nicht geladen werden.</p>
       <button v-else-if="!active" class="primary" @click="start">Markt erkunden</button>
@@ -144,7 +145,7 @@ onBeforeUnmount(() => { closed = true; closeDialogue(); world?.dispose() })
           @pointerdown.prevent="hold($event, key)" @pointerup="world?.setMovement(key, false)"
           @pointercancel="world?.setMovement(key, false)" @lostpointercapture="world?.setMovement(key, false)">{{ icon }}</button>
       </div>
-      <button class="primary touch-inspect" :disabled="!focused" @click="world?.inspect()">{{ target && ['clothier','fishmonger','porter','shopper','journeyman','gate-guard-left','gate-guard-right'].includes(target) ? 'Ansprechen' : 'Untersuchen' }}</button>
+      <button class="primary touch-inspect" :disabled="!focused" @click="world?.inspect()">{{ target && ['clothier','fishmonger','porter','monk','shopper','journeyman','gate-guard-left','gate-guard-right'].includes(target) ? 'Ansprechen' : 'Untersuchen' }}</button>
     </div>
   </div>
 </template>

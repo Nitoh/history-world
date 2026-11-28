@@ -178,4 +178,28 @@ Das Markt-Tor interpretiert den romanischen Vorgänger des 1444 errichteten Burg
 
 Die beiden gerahmten Gemälde (Hafenlandschaft und Stillleben) sind eigens erzeugte KI-Illustrationen für die Archivhalle.
 
-Marktfiguren: [Medieval Villager von Grab3D](https://grab3d.com/models/characters/medieval-villager/) (CC0), mit individuellen Farben, Proportionen und Kopfbedeckungen. Das Modell und der Gangzyklus werden von allen Figuren gemeinsam genutzt.
+Marktfiguren: [Medieval Villager von Grab3D](https://grab3d.com/models/characters/medieval-villager/) (CC0), mit individuellen Farben, Proportionen und Kopfbedeckungen. Die weiteren Grundmodelle sind in der Figurenübersicht unten aufgeführt.
+
+### Figuren auf dem Lübecker Markt
+
+| Figur | Grundmodell |
+| --- | --- |
+| Tuchhändlerin | Bartender |
+| Weberin | Old Lady |
+| Fischhändler | Medieval Villager |
+| Koch | Medieval Villager |
+| Töpfer | Medieval Villager |
+| Obstverkäuferin | Old Lady |
+| Gassenbewohner | Medieval Villager |
+| Gassenträger | Medieval Villager |
+| Lastenträger | Medieval Villager |
+| Kundin | Bartender |
+| Geselle | Medieval Villager |
+| Torwache links | Medieval Villager |
+| Torwache rechts | Medieval Villager |
+| Ordensbruder | Monk |
+
+- **Bartender** von CDmir mit TinyWorlds. CC0 laut [Originalquelle](https://opengameart.org/content/bartender). Exportiert wurden Geometrie, Skelett und die getrennten Farbtexturen für Kopf und Haar. Die ursprünglichen Körpertexturen und die beigelegte Ledertextur von MaxDaten entfallen vollständig. Kleidung und Hände verwenden neue, im Projekt erzeugte Materialien.
+- **Old Lady** von CDmir. CC0 laut [Originalquelle](https://opengameart.org/content/old-lady). Verwendet werden Geometrie, Skelett und die gepackte Farbtextur. Die ursprüngliche Sitzanimation und die Requisiten sind im Spiel nicht enthalten.
+- **Monk** von CDmir mit TinyWorlds. CC0 laut [Originalquelle](https://opengameart.org/content/monk). Verwendet werden Geometrie, Skelett und die gepackten Farbtexturen für Gesicht und Gewand.
+- **Medieval Villager** von Grab3D. Das bestehende CC0-Modell liefert Geometrie, Texturen und die Gehbewegung der übrigen Figuren. Die übrigen Posen sowie die Bewegungen der drei neuen Modelle erzeugt der Spielcode.
