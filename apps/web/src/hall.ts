@@ -136,6 +136,20 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     solids.push(mesh)
   }
 
+  function column(x: number, z: number, height: number, material: THREE.Material) {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.148,.19,height,32), material)
+    shaft.position.set(x,height/2,z)
+    shaft.castShadow = shaft.receiveShadow = true
+    scene.add(shaft)
+    solids.push(shaft)
+    obstacles.push(new THREE.Box3().setFromObject(shaft))
+    for(const y of [.19,height-.12]) {
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(.215,.223,.095,32), edge)
+      collar.position.set(x,y,z)
+      scene.add(collar)
+    }
+  }
+
   function floor(x: number, z: number, width: number, depth: number, height: number) {
     surfaces.push({ x, z, width, depth, height })
     box(x, height - 0.12, z, width, 0.24, depth, oak)
@@ -279,7 +293,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
     arch(7.75, 3.1, 0.28, 0.3, 0, 6.92 + addedClearance, z < 1 ? z + 2.5 : z, edge)
     for (const side of [-1, 1]) {
       const postHeight = z < 1 ? upperFloorHeight : 6.8 + addedClearance
-      box(side * 7.78, postHeight / 2, z, 0.35, postHeight, 0.44, panel, 'solid')
+      column(side * 7.78, z, postHeight, panel)
       if (z >= 1) box(side * 7.72, 6.68 + addedClearance, z, 0.45, 0.25, 0.72, edge)
     }
   }
@@ -297,7 +311,7 @@ export function buildHall(scene: THREE.Scene, anisotropy: number, redraw: () => 
   }
   for (const x of [-4.05, 4.05]) {
     for (const z of [-10.6, -4.5, 1.74]) {
-      box(x, (2.80 + addedClearance) / 2, z, 0.34, 2.80 + addedClearance, 0.34, oak, 'solid')
+      column(x,z,2.80 + addedClearance,oak)
       box(x, 0.14, z, 0.54, 0.28, 0.54, stone, 'solid')
       box(x, 2.67 + addedClearance, z, 0.6, 0.25, 0.6, edge)
     }

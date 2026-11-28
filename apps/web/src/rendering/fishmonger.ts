@@ -4,6 +4,8 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import asset from '../assets/fishmonger/villager.glb?url'
 
 export interface MarketAppearance {
+  dress?: boolean
+  stern?: boolean
   cape: number
   tunic: number
   hair: number
@@ -45,11 +47,53 @@ export async function loadMarketCharacters() {
             diffuseColor.rgb = mix(diffuseColor.rgb,original*hairDye,hair*.8);
           `)
       }
+      if (look.dress || look.stern) {
+        const geometry = object.geometry.clone()
+        const points = geometry.getAttribute('position')
+        for (let i = 0; i < points.count; i++) {
+          const x = points.getX(i), y = points.getY(i), z = points.getZ(i)
+          const face = THREE.MathUtils.smoothstep(z, .046, .14)
+          const jaw = face * Math.exp(-((y - 1.51) ** 2) / .004)
+          if (look.dress) points.setX(i, x * (1 - .19 * jaw))
+          if (look.stern) {
+            const corners = face * Math.exp(-((Math.abs(x) - .034) ** 2) / .00035 - ((y - 1.535) ** 2) / .00035)
+            points.setY(i, y - .018 * corners)
+          }
+        }
+        geometry.computeVertexNormals()
+        object.geometry = geometry
+      }
       object.material = material
       object.receiveShadow = true
     })
+    let skirt: THREE.Mesh | undefined
+    if (look.dress) {
+      const profile = [[.34,.13],[.31,.26],[.27,.48],[.23,.69],[.195,.84],[.16,.97]]
+      const cloth = new THREE.MeshStandardMaterial({color: look.tunic, roughness: .95, side: THREE.DoubleSide})
+      const geometry = new THREE.LatheGeometry(profile.map(([r,y]) => new THREE.Vector2(r,y)), 48)
+      const points = geometry.getAttribute('position')
+      for (let i=0;i<points.count;i++) {
+        const x=points.getX(i), z=points.getZ(i), y=points.getY(i)
+        const pleat=1 + .065 * Math.cos(12*Math.atan2(z,x)) * (1-y)
+        points.setXYZ(i,x*pleat,y,z*.81*pleat)
+      }
+      geometry.computeVertexNormals()
+      skirt = new THREE.Mesh(geometry, cloth)
+      skirt.scale.set(...look.size)
+      person.add(skirt)
+    }
     const head = character.getObjectByName('Head')!
-    if (look.hat) {
+    if (look.dress) {
+      const veil = new THREE.Mesh(new THREE.SphereGeometry(.138,32,20,Math.PI*.20,Math.PI*1.60,0,Math.PI*.64),
+        new THREE.MeshStandardMaterial({color: look.cape, roughness:.92, side:THREE.DoubleSide}))
+      veil.rotation.y = Math.PI
+      veil.scale.set(.85,1.23,.92)
+      veil.position.set(0,1.58*look.size[1],-.047)
+      person.add(veil)
+      person.updateMatrixWorld(true)
+      head.attach(veil)
+    }
+    if (look.hat && !look.dress) {
       const metal = look.hat === 'helmet'
       const crown = metal ? .156 : .136
       const profile = [[.027, 0], [crown, 0], [crown, .018], [.109, .040],
@@ -94,7 +138,8 @@ export async function loadMarketCharacters() {
       walking.setEffectiveWeight(stride)
       mixer.update(delta)
       const idle = 1 - stride
-      const speech = conversation * (.5 + .5 * Math.sin(phase * 1.65))
+      if (skirt) skirt.rotation.z = .035 * stride * Math.sin(phase)
+      const speech = (look.stern ? .25 : 1) * conversation * (.5 + .5 * Math.sin(phase * 1.65))
       nod(.18 * (1 - attention) + .025 * Math.sin(phase) + speech * .045, idle)
       lean(.065 * (1 - attention) + .009 * Math.sin(phase * .7), idle)
       upperLeft(-.44, idle)

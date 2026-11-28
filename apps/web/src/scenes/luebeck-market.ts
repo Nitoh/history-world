@@ -193,12 +193,12 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
       box(x,3.10,(start+end)/2,1.55,6.2,end-start,brick,true)
       box(x,6.21,(start+end)/2,1.72,.23,end-start,stone)
     }
-    box(side*24,-.11,lane,14,.20,5.8,cobble)
+    box(side * 26.5, -.10, lane, 10, .20, 5.8, cobble)
     for (const edge of [-1,1]) {
-      for (let n=0;n<3;n++) house(side*(20.2+n*3.8),lane+edge*(2.62+n*.12),
+      for (let n=0;n<3;n++) house(side*(21.1+n*4.05),lane+edge*(2.62+n*.12),
         3.75,4.2+n*.37,true,edge>0?Math.PI:0,n+3)
     }
-    house(side*31,lane+.7,6.4,5,true,-side*Math.PI/2,5)
+    house(side*32.7,lane+.7,6.4,5,true,-side*Math.PI/2,5)
     // Timber works at the mouth leave a view along the lane while blocking travel.
     obstacles.push(new THREE.Box3(new THREE.Vector3(side*16.65-.08,0,lane-2.53),
       new THREE.Vector3(side*16.65+.08,1.08,lane+2.53)))
