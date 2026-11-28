@@ -162,7 +162,30 @@ export function createBuildingRenderer(materials: BuildingMaterials) {
     const rise = 1.74 + (Math.abs(variation) % 4) * 0.23
     const frame = timberFrame ? timber : variation % 3 === 0 ? stone : materials.masonry
     const wall = timberFrame ? materials.plaster : materials.masonry
-    const shell = box(parent, wall, 0, height / 2, -depth / 2, width, height, depth, 0.055)
+    const inset = 0.24
+    const shell = box(parent, wall, 0, height / 2, -(depth + inset) / 2, width, height, depth - inset, 0.035)
+    const facade = new THREE.Shape([
+      new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0),
+      new THREE.Vector2(half, height), new THREE.Vector2(-half, height),
+    ])
+    const entryX = (Math.abs(variation) % 3 - 1) * width * 0.12
+    const shopX = entryX <= 0 ? half * 0.57 : -half * 0.57
+    const apertures = [
+      { x: entryX, bottom: 0.018, width: 0.76, height: 1.93, door: true },
+      { x: shopX, bottom: 0.86, width: width * 0.24, height: 0.94 },
+      ...[-1, 1].map(side => ({ x: width * 0.239 * side, bottom: height * 0.57, width: 0.59, height: 0.95 })),
+    ]
+    for (const aperture of apertures) {
+      const pointed = !timberFrame && aperture.x !== shopX
+      const points = outline(aperture.width, aperture.height, pointed).getPoints(18)
+      facade.holes.push(new THREE.Path(points.map(point => point.add(
+        new THREE.Vector2(aperture.x, aperture.bottom),
+      ))))
+      opening(parent, { ...aperture, z: -0.17, pointed, frame })
+    }
+    piece(parent, new THREE.ExtrudeGeometry(facade, {
+      depth: inset, bevelEnabled: false, curveSegments: 18,
+    }), wall, 0, 0, -inset)
     const gable = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0),
       new THREE.Vector2(0, rise)])
     piece(parent, new THREE.ExtrudeGeometry(gable, {
@@ -172,12 +195,9 @@ export function createBuildingRenderer(materials: BuildingMaterials) {
     box(parent, stone, 0, 0.18, 0.025, width + 0.08, 0.35, 0.19, 0.04)
     box(parent, timberFrame ? timber : stone, 0, height - 0.075, 0.10, width + 0.13, 0.14, 0.22, 0.035)
     box(parent, timberFrame ? timber : stone, 0, height * 0.46, 0.09, width + 0.08, 0.11, 0.19, 0.026)
-    const entryX = (Math.abs(variation) % 3 - 1) * width * 0.15
-    opening(parent, { x: entryX, bottom: 0.01, z: 0.076, width: 0.76, height: 1.93, pointed: !timberFrame, door: true, frame })
     box(parent, stone, entryX, 0.046, 0.215, 0.99, 0.092, 0.40, 0.028)
     for (const sign of [-1, 1]) {
       const x = width * 0.239 * sign
-      opening(parent, { x, bottom: height * 0.57, z: 0.073, width: 0.59, height: 0.95, pointed: !timberFrame, frame })
       for (const wing of [-1, 1]) {
         box(parent, timber, x + wing * 0.41, height * 0.57 + 0.46, 0.13, 0.19, 0.84, 0.046, 0.013).rotation.y = -wing * 0.24
       }
@@ -198,9 +218,6 @@ export function createBuildingRenderer(materials: BuildingMaterials) {
       box(parent, frame, corbelX, height * 0.46 - 0.13, 0.14, 0.13, 0.21, 0.23, 0.028)
         .rotation.x = -0.18
     }
-    const shopX = entryX <= 0 ? half * 0.53 : -half * 0.53
-    opening(parent, {x: shopX, bottom: 0.86, z: 0.076, width: width * 0.24,
-      height: 0.94, frame})
     box(parent, timber, shopX, 0.84, 0.23, width * 0.31, 0.075, 0.44, 0.02)
     if (timberFrame) {
       for (const side of [-1, 1]) {

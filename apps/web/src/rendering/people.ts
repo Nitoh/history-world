@@ -153,7 +153,20 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
 
     const face = new THREE.MeshStandardMaterial({map: complexion, normalMap: pores,
       color: new THREE.Color(0xffffff).lerp(new THREE.Color(spec.shade), 0.18), roughness: 0.76})
-    const head = new THREE.Mesh(portrait, face)
+    const individual = portrait.clone()
+    const facialPoints = individual.getAttribute('position')
+    const build = spec.build ?? 1
+    for (let index = 0; index < facialPoints.count; index++) {
+      const x = facialPoints.getX(index)
+      const y = facialPoints.getY(index)
+      const z = facialPoints.getZ(index)
+      const jaw = Math.exp(-((y + 0.42) ** 2) / 0.48)
+      const nose = Math.exp(-(x * x * 4.5 + (y - 0.94) ** 2 * 4))
+      facialPoints.setXYZ(index, x * (1 + jaw * (build - 1) * 1.65),
+        y * (0.97 + age * 0.075), z + Math.max(0, z - 1) * nose * (age - 0.38) * 0.46)
+    }
+    individual.computeVertexNormals()
+    const head = new THREE.Mesh(individual, face)
     head.scale.set(0.049 * (0.95 + age * 0.1), 0.049, 0.049)
     head.position.set(0.005, 1.54, -0.019)
     head.receiveShadow = true
@@ -178,7 +191,7 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
           vec2 irisUV=vec2((eye.x-side*gaze)*2.32,eye.y);
           float r=length(irisUV);
           vec3 iris=mix(vec3(.034,.043,.026),vec3(.11,.085,.052),0.5+0.5*cos(atan(irisUV.y,irisUV.x)*25.0));
-          vec3 eyeColor=mix(vec3(.52,.43,.37)*(0.70+0.30*edge),iris,1.0-smoothstep(.82,.95,r));
+          vec3 eyeColor=mix(vec3(.34,.29,.25)*(0.70+0.30*edge),iris,1.0-smoothstep(.82,.95,r));
           eyeColor=mix(eyeColor,vec3(.012,.009,.008),1.0-smoothstep(.34,.44,r));
           eyeColor+=vec3(.55)*(1.0-smoothstep(.06,.17,length(irisUV-vec2(-.21,.27))));
           diffuseColor.rgb=mix(diffuseColor.rgb,eyeColor,mask);
@@ -282,7 +295,8 @@ export function createPeopleRenderer(dark: THREE.Material, leather: THREE.Materi
       openness.value = cycle < .36 ? .10+.90*Math.abs(cycle/.18-1) : 1
       gaze.value=.082*Math.sin(phase*.38)
       head.rotation.y=.026*Math.sin(phase*.41)
-      head.rotation.x=.013*Math.sin(phase*.63)
+      head.rotation.x = (greeting ? -0.035 : 0) + .023*Math.sin(phase*.63)
+      head.rotation.z = .017*Math.sin(phase*.37+age*4)
       coat.scale.z = 0.64 + Math.sin(phase * 0.62) * (1 - stride) * 0.006
       for (let index = 0; index < 2; index++) {
         const side = index === 0 ? 1 : -1
