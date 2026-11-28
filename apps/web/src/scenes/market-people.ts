@@ -27,19 +27,19 @@ const people: PersonSpec[] = [
 ]
 
 const appearances: Record<string, MarketAppearance> = {
-  'gate-guard-left': { cape: 0x576270, tunic: 0x525f65, hair: 0x4a392d, hat: 'helmet', stern: true, size: [1.08, 1.06, 1.12] },
-  'gate-guard-right': { cape: 0x804745, tunic: 0x858d91, hair: 0x39251e, hat: 'helmet', stern: true, size: [1.01, 1.025, 1.06] },
-  clothier: { dress: true, cape: 0x80645b, tunic: 0x564466, hair: 0x713c26, hat: 'hood', size: [.86, .95, .90] },
-  fishmonger: { cape: 0x9f9f9f, tunic: 0xbababa, hair: 0xffffff, size: [1, 1, 1] },
-  weaver: { dress: true, cape: 0x738087, tunic: 0x655341, hair: 0x633f24, hat: 'cap', size: [.89, .98, .87] },
-  cook: { cape: 0xae7545, tunic: 0x744b35, hair: 0x57331c, size: [1.10, .99, 1.12] },
-  potter: { cape: 0x566a83, tunic: 0x9e654a, hair: 0x7b5e3d, hat: 'cap', size: [.98, 1.01, .97] },
-  'fruit-seller': { dress: true, cape: 0xb18c92, tunic: 0x53705c, hair: 0x69452e, hat: 'hood', size: [.88, .92, .93] },
-  'lane-resident': { cape: 0x6e6652, tunic: 0x43555f, hair: 0x46352d, hat: 'hood', size: [.92, .96, .99] },
-  'lane-carrier': { cape: 0x78886a, tunic: 0x895b35, hair: 0x67402c, size: [1.1, 1.045, 1.10] },
-  porter: { cape: 0x854a37, tunic: 0x536979, hair: 0x573d2e, hat: 'cap', size: [1.13, 1.04, 1.12] },
-  shopper: { dress: true, cape: 0x566880, tunic: 0x735c68, hair: 0x9d603d, hat: 'hood', size: [.91, .94, .89] },
-  journeyman: { cape: 0xaa9565, tunic: 0x4b5950, hair: 0xbd8256, size: [.93, 1.02, .91] },
+  'gate-guard-left': { face: [.12,.01,.07], cape: 0x576270, tunic: 0x525f65, hair: 0x4a392d, hat: 'helmet', stern: true, size: [1.08, 1.06, 1.12] },
+  'gate-guard-right': { face: [.2,-.004,-.09], cape: 0x804745, tunic: 0x858d91, hair: 0x39251e, hat: 'helmet', stern: true, size: [1.01, 1.025, 1.06] },
+  clothier: { dress: true, face: [-.21,-.006,.08], cape: 0x80645b, tunic: 0x564466, hair: 0x713c26, hat: 'hood', size: [.86, .95, .90] },
+  fishmonger: { face: [0,0,0], cape: 0x9f9f9f, tunic: 0xbababa, hair: 0xffffff, size: [1, 1, 1] },
+  weaver: { dress: true, face: [-.14,.004,-.06], cape: 0x738087, tunic: 0x655341, hair: 0x633f24, hat: 'cap', size: [.89, .98, .87] },
+  cook: { face: [.22,.015,.05], cape: 0xae7545, tunic: 0x744b35, hair: 0x57331c, size: [1.10, .99, 1.12] },
+  potter: { face: [-.05,.021,-.03], cape: 0x566a83, tunic: 0x9e654a, hair: 0x7b5e3d, hat: 'cap', size: [.98, 1.01, .97] },
+  'fruit-seller': { dress: true, face: [-.26,-.01,.12], cape: 0xb18c92, tunic: 0x53705c, hair: 0x69452e, hat: 'hood', size: [.88, .92, .93] },
+  'lane-resident': { face: [-.17,.01,-.12], cape: 0x6e6652, tunic: 0x43555f, hair: 0x46352d, hat: 'hood', size: [.92, .96, .99] },
+  'lane-carrier': { face: [.16,.018,.12], cape: 0x78886a, tunic: 0x895b35, hair: 0x67402c, size: [1.1, 1.045, 1.10] },
+  porter: { face: [.24,.002,.04], cape: 0x854a37, tunic: 0x536979, hair: 0x573d2e, hat: 'cap', size: [1.13, 1.04, 1.12] },
+  shopper: { dress: true, face: [-.20,.005,.02], cape: 0x566880, tunic: 0x735c68, hair: 0x9d603d, hat: 'hood', size: [.91, .94, .89] },
+  journeyman: { face: [-.08,.012,-.13], cape: 0xaa9565, tunic: 0x4b5950, hair: 0xbd8256, size: [.93, 1.02, .91] },
 }
 
 export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], obstacles: THREE.Box3[],

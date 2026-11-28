@@ -4,6 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import asset from '../assets/fishmonger/villager.glb?url'
 
 export interface MarketAppearance {
+  face: [number, number, number]
   dress?: boolean
   stern?: boolean
   cape: number
@@ -26,6 +27,7 @@ export async function loadMarketCharacters() {
     character.traverse(object => {
       if (!(object instanceof THREE.SkinnedMesh)) return
       const material = (object.material as THREE.MeshStandardMaterial).clone()
+      if (material.map) material.map.anisotropy = 8
       if (look.hair !== 0xffffff) material.onBeforeCompile = shader => {
         shader.uniforms.capeDye = { value: new THREE.Color(look.cape) }
         shader.uniforms.tunicDye = { value: new THREE.Color(look.tunic) }
@@ -47,24 +49,29 @@ export async function loadMarketCharacters() {
             diffuseColor.rgb = mix(diffuseColor.rgb,original*hairDye,hair*.8);
           `)
       }
-      if (look.dress || look.stern) {
+      {
         const geometry = object.geometry.clone()
         const points = geometry.getAttribute('position')
         for (let i = 0; i < points.count; i++) {
           const x = points.getX(i), y = points.getY(i), z = points.getZ(i)
           const face = THREE.MathUtils.smoothstep(z, .046, .14)
           const jaw = face * Math.exp(-((y - 1.51) ** 2) / .004)
-          if (look.dress) points.setX(i, x * (1 - .19 * jaw))
+          const [jawWidth, noseDepth, cheekWidth] = look.face
+          const cheeks = face * Math.exp(-((y - 1.59) ** 2) / .002)
+          const nose = cheeks * Math.exp(-(x * x) / .001)
+          points.setX(i, x * (1 + jawWidth * jaw + cheekWidth * cheeks))
+          points.setZ(i, z + noseDepth * nose)
           if (look.stern) {
             const corners = face * Math.exp(-((Math.abs(x) - .034) ** 2) / .00035 - ((y - 1.535) ** 2) / .00035)
             points.setY(i, y - .018 * corners)
           }
         }
-        geometry.computeVertexNormals()
         object.geometry = geometry
       }
       object.material = material
-      object.receiveShadow = true
+      object.frustumCulled = false
+      // The market shadow atlas is too coarse for small, moving facial features.
+      object.receiveShadow = false
     })
     let skirt: THREE.Mesh | undefined
     if (look.dress) {
@@ -84,11 +91,22 @@ export async function loadMarketCharacters() {
     }
     const head = character.getObjectByName('Head')!
     if (look.dress) {
-      const veil = new THREE.Mesh(new THREE.SphereGeometry(.138,32,20,Math.PI*.20,Math.PI*1.60,0,Math.PI*.64),
-        new THREE.MeshStandardMaterial({color: look.cape, roughness:.92, side:THREE.DoubleSide}))
-      veil.rotation.y = Math.PI
-      veil.scale.set(.85,1.23,.92)
-      veil.position.set(0,1.58*look.size[1],-.047)
+      const fabric = new THREE.PlaneGeometry(1, 1, 36, 18)
+      const vertices = fabric.getAttribute('position')
+      for (let i = 0; i < vertices.count; i++) {
+        const across = vertices.getX(i) + .5
+        const down = .5 - vertices.getY(i)
+        const angle = .99 + across * (2 * Math.PI - 1.98)
+        const width = .085 + .079 * Math.sin(down * Math.PI * .72)
+        const fold = .007 * down * Math.cos(angle * 11)
+        vertices.setXYZ(i, Math.sin(angle) * (width + fold),
+          1.765 - down * .36, -.036 + Math.cos(angle) * (width + fold))
+      }
+      fabric.computeVertexNormals()
+      const veil = new THREE.Mesh(fabric, new THREE.MeshStandardMaterial({
+        color: look.cape, roughness: .92, side: THREE.DoubleSide,
+      }))
+      veil.scale.set(...look.size)
       person.add(veil)
       person.updateMatrixWorld(true)
       head.attach(veil)
