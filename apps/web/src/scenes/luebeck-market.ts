@@ -54,6 +54,29 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   }
   const brick = material(0xdcc1a9, brickColor, brickNormal, 2, 3, 0.74)
   const cobble = material(0xc6b7a2, pavingColor, pavingNormal, 19, 21, 0.8)
+  // Break up the repeated paving with worn tracks and damp patches in world space.
+  cobble.roughness = 0.84
+  cobble.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 marketPosition;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n marketPosition = (modelMatrix * vec4(position, 1.0)).xyz;')
+    shader.fragmentShader = `
+      varying vec3 marketPosition;
+      float groundHash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float groundNoise(vec2 p) {
+        vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(groundHash(i),groundHash(i+vec2(1,0)),f.x),
+          mix(groundHash(i+vec2(0,1)),groundHash(i+vec2(1,1)),f.x),f.y);
+      }
+    ` + shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      vec2 ground = marketPosition.xz;
+      float irregularity = groundNoise(ground*.8)*.72 + groundNoise(ground*3.0)*.28;
+      float track = 1.0-smoothstep(.5,2.5,abs(ground.x-sin(ground.y*.24)*1.5));
+      float damp = smoothstep(.56,.76,irregularity)*track*smoothstep(-.08,.0,marketPosition.y);
+      diffuseColor.rgb *= mix(.76,1.16,groundNoise(ground*.32))*(1.0-.34*damp);
+      roughnessFactor = mix(roughnessFactor,.24,damp);
+    `)
+  }
   const oak = material(0xc7a488, timberColor, timberNormal, 1, 1, 0.47)
   const plaster = surface(0xf1e5ce)
   plaster.map = texture(limewash, 1.4, 1.6, true)
@@ -92,9 +115,9 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   scene.background = new THREE.Color(0xc4d4dc)
   scene.fog = new THREE.Fog(0xc4d4dc, 32, 65)
   box(0, -0.12, 6, 43, 0.24, 51, cobble)
-  scene.add(new THREE.HemisphereLight(0xe7eff9, 0x978c7c, 1.55))
+  scene.add(new THREE.HemisphereLight(0xe7eff9, 0x978c7c, 1.10))
   const sun = new THREE.DirectionalLight(0xffe5bc, 2.32)
-  sun.position.set(-21, 22, 20)
+  sun.position.set(-21, 19, 14)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.left = sun.shadow.camera.bottom = -33
@@ -387,6 +410,51 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   stall(6.22, -1.1, 0)
   barrel(8, 5.35)
   barrel(8.65, 5.45)
+
+  const wicker = material(0xb18a59, linen, timberNormal, 3, 2, 0.18)
+  const clay = pottery.clone()
+  clay.roughness = 0.66
+  const hoops = surface(0x836241)
+  const basketBody = new THREE.LatheGeometry([[0,0],[.27,0],[.31,.045],[.38,.24],
+    [.385,.29],[.35,.29],[.32,.22],[.25,.045],[0,.034]]
+    .map(([radius,height])=>new THREE.Vector2(radius,height)),32)
+  const basketRim = new THREE.TorusGeometry(.37,.022,8,36)
+  function basket(x:number,y:number,z:number, scale:number) {
+    mesh(basketBody,wicker,x,y,z).scale.setScalar(scale)
+    const rim=mesh(basketRim,hoops,x,y+.286*scale,z)
+    rim.scale.setScalar(scale)
+    rim.rotation.x=Math.PI/2
+  }
+  function crate(x:number,z:number, rotation:number) {
+    const crate = new THREE.Group()
+    crate.position.set(x,0,z)
+    crate.rotation.y=rotation
+    scene.add(crate)
+    const board = (x:number,y:number,z:number,w:number,h:number,d:number) => {
+      const part=new THREE.Mesh(block,oak)
+      part.position.set(x,y,z)
+      part.scale.set(w,h,d)
+      part.castShadow=part.receiveShadow=true
+      crate.add(part)
+    }
+    board(0,.055,0,.65,.075,.50)
+    for (const side of [-1,1]) for (const y of [.12,.23,.34]) {
+      board(side*.31,y,0,.045,.088,.51)
+      board(0,y,side*.25,.64,.088,.045)
+    }
+    crate.updateMatrixWorld(true)
+    obstacles.push(new THREE.Box3().setFromObject(crate))
+  }
+  for (const [x,z,angle] of [[-6.32,5.46,.36],[6.57,5.73,-.29],[7.98,-1.13,.26],[-16.05,7.1,-.11],[15.55,10.3,.8]]) crate(x,z,angle)
+  basket(-5.17,0,6.48,.7)
+  basket(-6.68,0,-.47,.82)
+  basket(3.93,0,6.15,.8)
+  basket(-21.1,0,5.42,1.1)
+  basket(22.1,0,11.84,.94)
+  for (const [x,z] of [[7.15,-.77],[7.42,-.92],[7.62,-.60]]) {
+    mesh(jug,clay,x,0,z).scale.setScalar(1.55)
+    mesh(handle,clay,x+.169,.294,z).scale.setScalar(1.55)
+  }
 
   // The wider gate approach doubles as a yard with a well and handcart.
   const wellX = -6.8
