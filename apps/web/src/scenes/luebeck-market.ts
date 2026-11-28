@@ -1,3 +1,4 @@
+import type { MarketCharacters } from '../rendering/fishmonger'
 import * as THREE from 'three'
 import limewash from '../textures/limewash.jpg'
 import linen from '../textures/linen.jpg'
@@ -32,7 +33,7 @@ const stations = {
 
 export { stations }
 
-export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () => void, portrait: THREE.BufferGeometry) {
+export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () => void, characters: MarketCharacters, speaking: (id: string) => boolean) {
   const solids: THREE.Mesh[] = []
   const obstacles: THREE.Box3[] = []
   const block = new THREE.BoxGeometry()
@@ -134,7 +135,22 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     masonry: brick, plaster, timber: oak, stone, tile: roof, recess: dark,
   })
   function house(x: number, z: number, width: number, height: number, timberFrame: boolean, angle: number, variation: number) {
-    const { object, collision } = architecture.house({ width, height, timberFrame, variation })
+    const { object, collision } = architecture.house({ width, height, timberFrame, variation, loadingLoft: angle === 0 && x > 0 })
+    // Deep loading lofts and projecting joists on the frontage behind the fish stall.
+    if (angle === 0 && x > 0) {
+      const sill = height * .46
+      for (const side of [-1, 1]) {
+        architecture.box(object, oak, side * width * .44, sill-.20, .21, .14, .34, .42, .02)
+        architecture.box(object, oak, side * width * .34, height+.62, .125,
+          .08, .96, .12, .01).rotation.z = side*.29
+      }
+      architecture.box(object, oak, 0, height+.98, .35, .14, .17, .95, .016)
+      const pulley = new THREE.Mesh(new THREE.TorusGeometry(.115,.029,8,24),dark)
+      pulley.position.set(0,height+.81,.72)
+      object.add(pulley)
+      architecture.box(object, dark, .108, height+.17,.72,.018,1.35,.018)
+      architecture.box(object, stone, 0,sill,.18,width+.18,.17,.41,.028)
+    }
     object.position.set(x, 0, z)
     object.rotation.y = angle
     scene.add(object)
@@ -483,7 +499,7 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   }
   for (const [x, z] of [[8.8, 20.1], [9.48, 20.1], [-13.9, 8.5], [13.8, -5.4]]) barrel(x, z)
 
-  const tick = createMarketPeople(scene, solids, obstacles, garments, dark, oak, portrait)
+  const tick = createMarketPeople(scene, solids, obstacles, characters, speaking)
 
   return {
     solids, obstacles,

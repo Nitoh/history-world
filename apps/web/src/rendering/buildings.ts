@@ -12,6 +12,7 @@ interface BuildingMaterials {
 }
 
 interface HouseOptions {
+  loadingLoft?: boolean
   width: number
   height: number
   depth?: number
@@ -203,8 +204,8 @@ export function createBuildingRenderer(materials: BuildingMaterials) {
       }
       if (timberFrame) {
         box(parent, timber, sign * (half - 0.092), height / 2, 0.075, 0.16, height, 0.14, 0.02)
-        const brace = box(parent, timber, sign * half * 0.58, height * 0.74, 0.082, 0.115, height * 0.49, 0.11, 0.018)
-        brace.rotation.z = -sign * 0.30
+        const brace = box(parent, timber, sign * half * (options.loadingLoft ? 0.82 : 0.58), height * (options.loadingLoft ? 0.75 : 0.74), 0.082, 0.115, height * (options.loadingLoft ? 0.47 : 0.49), 0.11, 0.018)
+        brace.rotation.z = -sign * (options.loadingLoft ? 0.09 : 0.30)
       } else if (variation % 2 === 0) {
         box(parent, materials.masonry, sign * (half - 0.11), height / 2, 0.095, 0.20, height, 0.19, 0.027)
       }

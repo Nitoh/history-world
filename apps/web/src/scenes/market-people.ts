@@ -1,40 +1,54 @@
+import type { MarketAppearance, MarketCharacters } from '../rendering/fishmonger'
 import * as THREE from 'three'
-import { createPeopleRenderer, type PersonAppearance } from '../rendering/people'
 
-interface PersonSpec extends PersonAppearance {
+interface PersonSpec {
   id: string
-  clothes: number
   route: [number, number][]
   pause?: number
   heading?: number
 }
 
 const people: PersonSpec[] = [
-  { id: 'gate-guard-left', shade: 0xb89276, height: 1.055, build: 1.09, age: 0.30, clothes: 2, route: [[-3.25, 23.20]], hood: false, guard: true, heading: Math.PI },
-  { id: 'gate-guard-right', shade: 0xc59778, clothes: 0, route: [[3.25, 23.20]], hood: false, guard: true, heading: Math.PI },
-  { id: 'clothier', shade: 0xc49777, height: 0.96, build: 0.93, age: 0.45, clothes: 3, route: [[-4.8, 4.64]], hood: true, heading: 0.12 },
-  { id: 'fishmonger', shade: 0xb9896e, height: 1.01, build: 1.12, age: 0.80, clothes: 0, route: [[5.05, 4.38]], hood: false, heading: -0.15 },
-  { id: 'weaver', shade: 0xbf987d, height: 0.97, build: 1.03, age: 0.58, clothes: 0, hood: true, pause: 4, route: [[-3.92, 7.04], [-3.84, 2.2], [-5.6, 0.1], [-4.1, 2.3]] },
-  { id: 'cook', shade: 0xbf9176, height: 1.02, build: 1.1, age: 0.51, clothes: 1, hood: false, pause: 3, route: [[4.8, 6.92], [3.4, 8.24], [3.45, 1.64], [6.2, 0.24], [3.4, 1.8], [3.4, 7.85]] },
-  { id: 'potter', shade: 0xbc9074, height: 0.98, age: 0.41, clothes: 2, hood: false, heading: 0.18, route: [[6.18, -2.2]] },
-  { id: 'fruit-seller', shade: 0xcfa88a, height: 0.94, age: 0.57, clothes: 1, hood: true, heading: -0.21, route: [[-6.21, -2.31]] },
-  { id: 'lane-resident', shade: 0xc6a286, height: 0.99, build: 0.91, age: 0.32, clothes: 1, hood: true, pause: 1.8,
+  { id: 'gate-guard-left', route: [[-3.25, 23.20]], heading: Math.PI },
+  { id: 'gate-guard-right', route: [[3.25, 23.20]], heading: Math.PI },
+  { id: 'clothier', route: [[-4.8, 4.64]], heading: 0.12 },
+  { id: 'fishmonger', route: [[5.05, 4.38]], heading: -0.15 },
+  { id: 'weaver', pause: 4, route: [[-3.92, 7.04], [-3.84, 2.2], [-5.6, 0.1], [-4.1, 2.3]] },
+  { id: 'cook', pause: 3, route: [[4.8, 6.92], [3.4, 8.24], [3.45, 1.64], [6.2, 0.24], [3.4, 1.8], [3.4, 7.85]] },
+  { id: 'potter', heading: 0.18, route: [[6.18, -2.2]] },
+  { id: 'fruit-seller', heading: -0.21, route: [[-6.21, -2.31]] },
+  { id: 'lane-resident', pause: 1.8,
     route: [[-23,3.35],[-27,4.12],[-21.6,3.79]] },
-  { id: 'lane-carrier', shade: 0xd0ac8a, height: 1.04, build: 1.06, age: 0.48, clothes: 0, hood: false,
+  { id: 'lane-carrier',
     route: [[22,13.64],[27.4,13.17],[24.3,14.05]] },
-  { id: 'porter', shade: 0xa27658, height: 1.045, build: 1.12, age: 0.28, clothes: 2, route: [[-2.6, -6], [1.85, -5.6], [2.46, 3.75], [1.18, 8.4], [-2.7, 8.15], [-2.75, 1.25]], hood: false },
-  { id: 'shopper', shade: 0xd1a98c, height: 0.94, build: 0.91, age: 0.14, clothes: 1, route: [[-9, 7.7], [-8.5, 2], [-8.7, -4.5], [-10.45, -5.8], [-11.0, 2.15], [-10.6, 7.4]], hood: true },
-  { id: 'journeyman', shade: 0xc6a286, height: 0.99, build: 0.94, age: 0.18, clothes: 0, route: [[10.05, -6], [8.75, -2.7], [8.9, 3.1], [10.6, 7.6], [11.65, 2]], hood: false },
+  { id: 'porter', route: [[-2.6, -6], [1.85, -5.6], [2.46, 3.75], [1.18, 8.4], [-2.7, 8.15], [-2.75, 1.25]] },
+  { id: 'shopper', route: [[-9, 7.7], [-8.5, 2], [-8.7, -4.5], [-10.45, -5.8], [-11.0, 2.15], [-10.6, 7.4]] },
+  { id: 'journeyman', route: [[10.05, -6], [8.75, -2.7], [8.9, 3.1], [10.6, 7.6], [11.65, 2]] },
 ]
 
+const appearances: Record<string, MarketAppearance> = {
+  'gate-guard-left': { cape: 0x576270, tunic: 0x525f65, hair: 0x4a392d, hat: 'helmet', size: [1.08, 1.06, 1.12] },
+  'gate-guard-right': { cape: 0x804745, tunic: 0x858d91, hair: 0x39251e, hat: 'helmet', size: [1.01, 1.025, 1.06] },
+  clothier: { cape: 0x80645b, tunic: 0x564466, hair: 0x713c26, hat: 'hood', size: [.86, .95, .90] },
+  fishmonger: { cape: 0x9f9f9f, tunic: 0xbababa, hair: 0xffffff, size: [1, 1, 1] },
+  weaver: { cape: 0x738087, tunic: 0x655341, hair: 0x633f24, hat: 'cap', size: [.89, .98, .87] },
+  cook: { cape: 0xae7545, tunic: 0x744b35, hair: 0x57331c, size: [1.10, .99, 1.12] },
+  potter: { cape: 0x566a83, tunic: 0x9e654a, hair: 0x7b5e3d, hat: 'cap', size: [.98, 1.01, .97] },
+  'fruit-seller': { cape: 0xb18c92, tunic: 0x53705c, hair: 0x69452e, hat: 'hood', size: [.88, .92, .93] },
+  'lane-resident': { cape: 0x6e6652, tunic: 0x43555f, hair: 0x46352d, hat: 'hood', size: [.92, .96, .99] },
+  'lane-carrier': { cape: 0x78886a, tunic: 0x895b35, hair: 0x67402c, size: [1.1, 1.045, 1.10] },
+  porter: { cape: 0x854a37, tunic: 0x536979, hair: 0x573d2e, hat: 'cap', size: [1.13, 1.04, 1.12] },
+  shopper: { cape: 0x566880, tunic: 0x735c68, hair: 0x9d603d, hat: 'hood', size: [.91, .94, .89] },
+  journeyman: { cape: 0xaa9565, tunic: 0x4b5950, hair: 0xbd8256, size: [.93, 1.02, .91] },
+}
+
 export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], obstacles: THREE.Box3[],
-  garments: THREE.MeshStandardMaterial[], dark: THREE.Material, leather: THREE.Material, portrait: THREE.BufferGeometry) {
-  const renderer = createPeopleRenderer(dark, leather, portrait)
+  characters: MarketCharacters, speaking: (id: string) => boolean) {
   const labelGeometry = new THREE.BoxGeometry(0.46, 1.73, 0.41)
   const targetMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 
   function outfit(spec: PersonSpec) {
-    const { person, shadow, pose } = renderer.personModel(spec, garments[spec.clothes])
+    const { person, shadow, pose } = characters(appearances[spec.id], () => speaking(spec.id))
     const target = new THREE.Mesh(labelGeometry, targetMaterial)
     target.position.y = 0.88
     target.userData.exhibitId = spec.id
@@ -61,7 +75,8 @@ export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], ob
   return (delta: number, viewer: THREE.Vector3) => {
     for (const actor of actors) {
       const position = actor.person.position
-      const isClose = Math.hypot(viewer.x - position.x, viewer.z - position.z) < 1.85
+      const greetingDistance = actor.spec.id === 'fishmonger' ? 2.65 : 1.85
+      const isClose = Math.hypot(viewer.x - position.x, viewer.z - position.z) < greetingDistance
       const permanentStand = actor.spec.route.length === 1
       const waypoint = !permanentStand && actor.spec.route[actor.waypoint]
       step.set(waypoint ? waypoint[0] - position.x : 0, 0, waypoint ? waypoint[1] - position.z : 0)
@@ -83,7 +98,7 @@ export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], ob
       }
       actor.walking = THREE.MathUtils.damp(actor.walking, Number(walking), 9, delta)
       actor.phase += delta * (walking ? 8.9 : 2)
-      position.y = actor.pose(actor.phase, actor.walking, permanentStand && !actor.spec.guard && isClose)
+      position.y = actor.pose(actor.phase, actor.walking, isClose, delta)
       actor.shadow.position.set(position.x, 0.006, position.z)
       updateBounds(actor)
 

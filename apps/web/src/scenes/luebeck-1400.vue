@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { createRoom } from '../room'
-import { loadPortrait } from '../rendering/people'
+import { loadMarketCharacters } from '../rendering/fishmonger'
 import { buildMarket, stations } from './luebeck-market'
 
 defineProps<{ setting: string; settingNote: string; context: string }>()
@@ -74,14 +74,14 @@ onMounted(async () => {
   touch.value = matchMedia('(pointer: coarse)').matches
   if (!host.value) return
   try {
-    const portrait = await loadPortrait()
-    if (closed) { portrait.dispose(); return }
+    const characters = await loadMarketCharacters()
+    if (closed) return
     world = createRoom(host.value, {
       active(value) { active.value = value; if (!value) closeDialogue() },
       target(id) { target.value = station(id) },
       inspect: showDialogue,
       error() { touch.value = true },
-    }, (scene, quality, redraw) => buildMarket(scene, quality, redraw, portrait))
+    }, (scene, quality, redraw) => buildMarket(scene, quality, redraw, characters, id => seen.value === id))
   } catch {
     unavailable.value = true
   }
@@ -97,7 +97,7 @@ onBeforeUnmount(() => { closed = true; closeDialogue(); world?.dispose() })
       <h2>Markt in Lübeck</h2>
       <p>{{ setting }}</p>
       <small v-if="!active">{{ settingNote }}</small>
-      <small v-if="!active">Kopfscan „Infinite“ von Lee Perry-Smith · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a></small>
+      <small v-if="!active">Grundfigur von Grab3D · <a href="https://grab3d.com/models/characters/medieval-villager/" target="_blank" rel="noreferrer">CC0</a></small>
       <p v-if="!active && context" class="context">{{ context }}</p>
       <p v-if="unavailable">Der 3D-Schauplatz konnte auf diesem Gerät nicht geladen werden.</p>
       <button v-else-if="!active" class="primary" @click="start">Markt erkunden</button>

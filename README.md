@@ -177,3 +177,5 @@ Kopfmodell und Texturen: „Infinite, 3D Head Scan“ von Lee Perry-Smith / Infi
 Das Markt-Tor interpretiert den romanischen Vorgänger des 1444 errichteten Burgtors. Grundriss, Dach und Standort sind szenische Ergänzungen. Quelle: [Hansestadt Lübeck – Burgtor](https://www.luebeck.de/de/stadtleben/tourismus/luebeck/sehenswuerdigkeiten/stadttore/burgtor).
 
 Die beiden gerahmten Gemälde (Hafenlandschaft und Stillleben) sind eigens erzeugte KI-Illustrationen für die Archivhalle.
+
+Marktfiguren: [Medieval Villager von Grab3D](https://grab3d.com/models/characters/medieval-villager/) (CC0), mit individuellen Farben, Proportionen und Kopfbedeckungen. Das Modell und der Gangzyklus werden von allen Figuren gemeinsam genutzt.
