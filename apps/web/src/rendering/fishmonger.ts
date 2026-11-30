@@ -1,3 +1,4 @@
+import { conventMotion } from './convent-motion'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -77,7 +78,8 @@ export async function loadMarketCharacters() {
             // Bring the shoulder girdle out and reduce the oversized head above the neck.
             const shoulder = Math.exp(-((dy + .23) ** 2) / .015)
             const skull = THREE.MathUtils.smoothstep(dy, .025, .105)
-            point.x *= 1 + shoulder * .085 - skull * .045
+            point.x *= 1 + shoulder * .07 - skull * .065 + front * (jaw * look.face[0] + cheek * look.face[2])
+            point.z += front * cheek * look.face[1] * 2.2
             point.y -= skull * .014
           }
           point.x *= 1 + front * (other ? .25 * jaw - .10 * cheek : .14 * cheek - .18 * jaw)
@@ -106,59 +108,7 @@ export async function loadMarketCharacters() {
         person.updateMatrixWorld(true)
         head.attach(veilMesh)
       }
-      const activeJoints = new Map<THREE.Object3D, THREE.Quaternion>()
-      const joint = (name: string, axis = new THREE.Vector3(1, 0, 0)) => {
-        const bone = model.getObjectByName(name)
-        const rest = bone?.quaternion.clone()
-        if (!bone || !rest) return () => {}
-        axis.applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert())
-        activeJoints.set(bone, rest)
-        const rotation = new THREE.Quaternion()
-        return (angle: number) => bone.quaternion.multiply(rotation.setFromAxisAngle(axis, angle))
-      }
-      const left = joint(older ? 'thighL' : 'UpLeg_L')
-      const right = joint(older ? 'thighR' : 'UpLeg_R')
-      const kneeLeft = joint(older ? 'shinL' : 'Leg_L')
-      const kneeRight = joint(older ? 'shinR' : 'Leg_R')
-      const armLeft = joint(older ? 'upper_armL' : 'Arm_L', new THREE.Vector3(0, 0, 1))
-      const armRight = joint(older ? 'upper_armR' : 'Arm_R', new THREE.Vector3(0, 0, 1))
-      const nod = joint(older ? 'head' : 'Head')
-      const forearmLeft = joint(older ? 'forearmL' : 'ForeArm_L')
-      const forearmRight = joint(older ? 'forearmR' : 'ForeArm_R')
-      const lean = joint(older ? 'chest' : 'Spine1')
-      const swingLeft = joint(older ? 'upper_armL' : 'Arm_L')
-      const swingRight = joint(older ? 'upper_armR' : 'Arm_R')
-      const hips = joint(older ? 'hips' : 'Hips', new THREE.Vector3(0, 0, 1))
-      const lookTowards = joint(older ? 'neck' : 'Neck', new THREE.Vector3(0, 1, 0))
-      let gait = 0
-      let attention = 0
-      let conversation = 0
-      const pose = (phase: number, walking: number, close: boolean, delta: number) => {
-        for (const [bone, rest] of activeJoints) bone.quaternion.copy(rest)
-        gait += delta * 8.9
-        attention = THREE.MathUtils.damp(attention, Number(close), 5, delta)
-        conversation = THREE.MathUtils.damp(conversation, Number(speaking()), 4, delta)
-        const stride = Math.sin(gait) * walking * (older ? .24 : .34)
-        const sway = Math.cos(gait) * walking
-        const breathe = Math.sin(phase * .55)
-        const gesture = conversation * (.55 + .45 * Math.sin(phase * 1.35))
-        left(stride)
-        right(-stride)
-        kneeLeft(Math.max(0, stride) * 1.4)
-        kneeRight(Math.max(0, -stride) * 1.4)
-        swingLeft(-stride * .5)
-        swingRight(stride * .52)
-        armLeft((older ? -.18 : -.57) - sway * .07 - gesture * .08)
-        armRight((older ? .18 : .57) - sway * .07 + gesture * .16)
-        forearmLeft(-.11 - Math.max(0, stride) * .35 - gesture * .24)
-        forearmRight(-.13 + Math.min(0, stride) * .38 - gesture * .44)
-        hips(sway * .046 + breathe * .014)
-        lean((other ? .046 : -.02) + breathe * .024 + stride * .1)
-        nod(.045 - attention * .09 + breathe * .025 + gesture * .065)
-        lookTowards(Math.sin(phase * .7) * (.085 - attention * .065))
-        return Math.abs(Math.sin(gait)) * walking * .021
-      }
-      pose(0, 0, false, 0)
+      const pose = conventMotion(model, older, other, id, speaking)
       return { person, shadow: new THREE.Group(), pose }
     }
     const person = new THREE.Group()
@@ -190,6 +140,18 @@ export async function loadMarketCharacters() {
             diffuseColor.rgb = mix(diffuseColor.rgb,tunicDye*luminance*2.0,leather);
             diffuseColor.rgb = mix(diffuseColor.rgb,original*hairDye,hair*.8);
           `)
+      }
+      if (look.stern) {
+        // Refinish the visible gambeson, hood and leggings continuously on the skinned mesh.
+        material.onBeforeCompile = shader => {
+          shader.vertexShader = 'varying float armourHeight;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', '#include <begin_vertex>\narmourHeight = position.y;')
+          shader.fragmentShader = 'varying float armourHeight;\n' + shader.fragmentShader.replace(
+            '#include <map_fragment>', `#include <map_fragment>
+            float value = dot(diffuseColor.rgb,vec3(.299,.587,.114));
+            float cloth = smoothstep(.13,.23,armourHeight)*(1.0-smoothstep(1.45,1.49,armourHeight));
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.21,.225,.23)*(.28+value*1.5),cloth);`)
+        }
       }
       {
         const geometry = object.geometry.clone()

@@ -160,7 +160,7 @@ export function createBuildingRenderer(materials: BuildingMaterials) {
     const { width, height, depth = 3.8, timberFrame = false, variation = 0 } = options
     const parent = new THREE.Group()
     const half = width / 2
-    const rise = 1.74 + (Math.abs(variation) % 4) * 0.23
+    const rise = (timberFrame ? 1.74 : width * .83) + (Math.abs(variation) % 4) * 0.23
     const frame = timberFrame ? timber : variation % 3 === 0 ? stone : materials.masonry
     const wall = timberFrame ? materials.plaster : materials.masonry
     const inset = 0.24

@@ -13,31 +13,7 @@ import { createMarketPeople } from './market-people'
 import { addMorningSky } from '../history-renderer'
 import { createBuildingRenderer } from '../rendering/buildings'
 
-const stations = {
-  cloth: { title: 'Tuch und Gewandhaus', text: 'Tuchplomben aus Lübecker Grabungen belegen den Handel mit Stoffen. Das Gewandhaus der Gewandschneider stand am Markt und wurde Teil des Rathauses.' },
-  fish: { title: 'Fisch und Salz', text: 'Salz machte Fisch länger haltbar. Lübeck war in den Ostseehandel mit Fisch eingebunden. Die ausgestellten Fässer und Körbe veranschaulichen das, ihre genaue Anordnung ist frei ergänzt.' },
-  clothier: { title: 'Tuchhändlerin am Stand', text: 'Ich zeige dir verschieden dichte Gewebe. Händler und Käufer konnten Herkunft und Herkunftssiegel eines Tuchs prüfen. Die Figur und ihre Worte sind für die Szene erfunden.' },
-  fishmonger: { title: 'Fischverkäufer am Stand', text: 'Mit Salz hält der Fang länger. Über die Ostsee gelangte unter anderem gesalzener Hering nach Lübeck. Die Figur und ihre Worte sind für die Szene erfunden.' },
-  weaver: { title: 'Kundin am Tuchstand', text: 'Ich nehme den Stoff zwischen die Finger. Für einen Mantel suche ich ein dichteres Gewebe. Frei gestaltete Marktszene.' },
-  cook: { title: 'Käufer am Fischstand', text: 'Ich sehe nach dem Fang, bevor ich weiter zu den anderen Ständen gehe. Frei gestaltete Marktszene.' },
-  potter: { title: 'Verkäufer von Tonware', text: 'Hier stehen Krüge und Schalen zur Auswahl. Figur und Warenangebot sind für diesen Rundgang gestaltet.' },
-  'fruit-seller': { title: 'Obsthändlerin', text: 'Ich lege die Früchte so aus, dass meine Kundschaft sie sehen kann. Die Auslage ist eine szenische Ergänzung.' },
-  porter: { title: 'Lastenträger auf dem Markt', text: 'Waren mussten zwischen Schiff, Speicher und Markt bewegt werden. Dieser Lastenträger ist eine erfundene Figur, die diese Arbeit veranschaulicht.' },
-  monk: { title: 'Ordensbruder auf dem Markt', text: 'Der Ordensbruder ist eine erfundene Figur. Klöster und geistliche Gemeinschaften gehörten zum Stadtleben im mittelalterlichen Lübeck.' },
-  shopper: { title: 'Käuferin aus der Stadt', text: 'Regionale Märkte verbanden Stadt und Umland. Die Käuferin und ihr Weg sind für die Szene erfunden.' },
-  journeyman: { title: 'Handwerksgeselle', text: 'Handwerk prägte die mittelalterliche Stadt. Der Geselle und sein Weg dienen der Veranschaulichung.' },
-  'town-gate': { title: 'Bewachtes Stadttor', text: 'Der Durchgang ist geschlossen. Später führt dieses Tor zu weiteren Schauplätzen. Das heutige Lübecker Burgtor entstand 1444 anstelle eines romanischen Tores. Dieser Rundbogenbau veranschaulicht den älteren Tortyp. Maße, Dach und Standort am Spielmarkt sind rekonstruiert.' },
-  'gate-guard-left': { title: 'Ritter an der Torwache', text: 'Halt. Der Durchgang bleibt geschlossen. Auf dem Markt kannst du dich frei umsehen.' },
-  'gate-guard-right': { title: 'Ritter an der Torwache', text: 'Jenseits des Tores liegt ein künftiger Schauplatz. Heute endet dein Rundgang auf dieser Seite der Mauer.' },
-  cloister: { title: 'St. Katharinen und St. Johannis', text: 'St. Katharinen war ein Franziskanerkloster. In St. Johannis lebten nach der Trennung von 1245 Zisterzienserinnen. Der Rundgang rückt beide Orte näher zusammen. Treppe, Raumfolge und Personen sind für das Spiel gestaltet.' },
-  guardian: { title: 'Franziskaner-Guardian', text: 'Ich trage die Verantwortung für unsere Brüder und teile die Aufgaben im Konvent ein. Tretet ruhig in die Kirche.' },
-  sacristan: { title: 'Franziskaner-Sakristan', text: 'Ich bereite die Bücher, Leuchter und Gewänder für den Gottesdienst vor.' },
-  abbess: { title: 'Äbtissin von St. Johannis', text: 'Ich leite den Konvent der Schwestern. Unser Haus ist St. Johannis. Der Garten gehört zu unserem eigenen Bereich.' },
-  sister: { title: 'Schwester im Garten', text: 'Ich pflege die Kräuterbeete. Ein Teil der Ernte kommt in die Küche, anderes trocknen wir für den Winter.' },
-  well: { title: 'Brunnen am Platz', text: 'Ein Brunnen veranschaulicht, wie Anwohner und Gewerbe Wasser schöpfen konnten. Seine genaue Lage ist eine freie Ergänzung dieser Szene.' },
-  council: { title: 'Rathaus und St. Marien', text: 'Markt, Rathaus und St. Marien bildeten ein räumlich enges Zentrum von Handel, städtischer Herrschaft und Religion. Die Fassaden und Sichtachsen sind für diese Szene vereinfacht.' },
-} as const
-
+import { stations } from './market-stations'
 export { stations }
 
 export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () => void, characters: MarketCharacters, speaking: (id: string) => boolean) {
@@ -214,7 +190,7 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
       box(x,3.10,(start+end)/2,1.55,6.2,end-start,brick,true)
       box(x,6.21,(start+end)/2,1.72,.23,end-start,stone)
     }
-    box(side * 26.5, -.10, lane, 10, .20, 5.8, cobble)
+    if (side < 0) box(side * 26.5, -.10, lane, 10, .20, 5.8, cobble)
     for (const edge of [-1,1]) {
       for (let n=0;n<3;n++) house(side*(21.1+n*4.05),lane+edge*(2.62+n*.12),
         3.75,4.2+n*.37,true,edge>0?Math.PI:0,n+3)

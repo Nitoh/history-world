@@ -1,9 +1,12 @@
+import { buildConventWing } from './convent-wing'
+import { makeTilePavement } from './tile-pavement'
 import * as THREE from 'three'
 
 type Materials = Record<'brick' | 'stone' | 'oak' | 'roof' | 'cobble' | 'plaster' | 'dark', THREE.Material>
 
 export function buildMonastery(scene: THREE.Scene, targets: THREE.Mesh[], obstacles: THREE.Box3[], materials: Materials) {
   const z = 13.5
+  const tiles = makeTilePavement()
   const floor = .84
   const surfaces: { x: number; z: number; width: number; depth: number; height: number }[] = []
   const block = new THREE.BoxGeometry()
@@ -26,19 +29,26 @@ export function buildMonastery(scene: THREE.Scene, targets: THREE.Mesh[], obstac
   }
 
   function paving(x: number, across: number, length: number, width: number, height: number, material: keyof Materials = 'stone') {
-    box(material, x, height - .12, across, length, .24, width)
+    const slab = box(material, x, height - .12, across, length, .24, width)
+    if (height > 0 && material === 'stone') {
+      slab.material = tiles
+      slab.geometry = block.clone()
+      const uv = slab.geometry.getAttribute('uv')
+      for (let i = 8; i < 12; i++) uv.setXY(i, uv.getX(i) * length / 2.4, uv.getY(i) * width / 2.4)
+    }
     surfaces.push({ x, z: z + across, width: length, depth: width, height })
   }
 
   // Four 21 cm risers, each with a separate walk surface.
-  paving(23.25, 0, 9.5, 4.6, 0, 'cobble')
-  paving(29.8, 0, 4.18, 9.4, 0, 'cobble')
+  surfaces.push({ x: 20.47, z, width: 2.08, depth: 4.6, height: 0 })
+  paving(26.675, 0, 10.35, 4.6, 0, 'cobble')
+
   for (let step = 1; step <= 4; step++) {
     paving(32.15 + (step - 1) * .60, 0, .60, 6.9 - step * .16, step * .21)
   }
-  paving(34.65, 0, 1.4, 6.25, floor)
+  paving(34.80, 0, 1.10, 6.25, floor)
   paving(40.75, 0, 10.8, 8.8, floor)
-  paving(49.8, 0, 7.3, 11.8, floor, 'cobble')
+
 
   function arch(x: number, across: number, base: number, half: number, spring: number, rise: number, thickness: number, material: keyof Materials) {
     const points: THREE.Vector3[] = []
@@ -126,49 +136,10 @@ export function buildMonastery(scene: THREE.Scene, targets: THREE.Mesh[], obstac
   }
   vault.computeVertexNormals()
   piece(vault, 'plaster', 41.0, 0, 0)
-  for (let i = 0; i < 15; i++) {
-    const x = 36.71 + i * .58
-    for (const side of [-1, 1]) box(i % 3 === 0 ? 'stone' : 'brick',
-      x, floor + .004, side * .48, .557, .012, .88)
-  }
-  for (const side of [-1, 1]) {
-    for (const x of [48.5, 50.75]) {
-      const trim = new THREE.Group()
-      trim.position.set(x - 1.12, 0, z + side * 3.52)
-      const controls = [new THREE.Vector3(-1.12, 2.44, 0), new THREE.Vector3(-.78, 2.94, 0),
-        new THREE.Vector3(0, 3.36, 0), new THREE.Vector3(.78, 2.94, 0), new THREE.Vector3(1.12, 2.44, 0)]
-      trim.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(controls), 22, .083, 8), materials.stone))
-      scene.add(trim)
-    }
-  }
   const light = new THREE.PointLight(0xffe6c6, 55, 15, 2)
   light.position.set(39.5, 5.8, z - 1.3)
   scene.add(light)
 
-  // Separate interpretive court for St. Johannis.
-  box('brick', 53.55, 2.4, 0, .45, 3.12, 12.2, true)
-  for (const side of [-1, 1]) {
-    box('brick', 49.72, 2.29, side * 6.03, 7.8, 2.9, .45, true)
-    box('roof', 49.72, 3.75, side * 4.83, 7.9, .19, 2.98).rotation.x = side * -.18
-    for (const x of [46.25, 48.5, 50.75, 53]) {
-      piece(new THREE.CylinderGeometry(.105, .14, 2.9, 10), 'stone', x, 2.29, side * 3.52)
-      box('stone', x, .98, side * 3.52, .34, .28, .34, true)
-    }
-    box('oak', 49.76, 1.05, side * 1.82, 3.85, .4, 1, true)
-    const soil = box('dark', 49.76, 1.27, side * 1.82, 3.67, .06, .85)
-    soil.receiveShadow = true
-    const herbs = new THREE.MeshStandardMaterial({color: side < 0 ? 0x596a43 : 0x65754d, roughness: 1})
-    const tuft = new THREE.ConeGeometry(.11, .25, 5)
-    const plants = new THREE.InstancedMesh(tuft, herbs, 72)
-    const marker = new THREE.Object3D()
-    for (let i = 0; i < 72; i++) {
-      marker.position.set(48.05 + (i % 18) * .20, 1.35, z + side * 1.82 + (Math.floor(i / 18) - 1.5) * .17)
-      marker.rotation.y = i * 1.4
-      marker.scale.setScalar(.62 + (i % 5) * .13)
-      marker.updateMatrix()
-      plants.setMatrixAt(i, marker.matrix)
-    }
-    scene.add(plants)
-  }
+  buildConventWing({ scene, box, piece, paving, arch, targets, materials })
   return surfaces
 }
