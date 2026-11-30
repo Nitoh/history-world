@@ -227,6 +227,37 @@ export function createBuildingRenderer(materials: BuildingMaterials) {
         rake.rotation.z = -side * Math.atan2(rise, half)
       }
     }
+    // Deep eaves, exposed beam ends and varied street fittings read at walking distance.
+    for (const side of [-1, 1]) {
+      for (let index = 0; index < 4; index++) {
+        box(parent, timber, side * (half + .035), height - .10, -.25 - index * depth / 4,
+          .31, .17, .17, .018).rotation.z = side * -.17
+      }
+      if (!timberFrame && Math.abs(variation) % 3 === 1) {
+        for (let step = 0; step < 4; step++) {
+          const ledge = half * (.87 - step * .23)
+          box(parent, wall, side * ledge, height + .23 + step * rise * .22, .027,
+            .29, .48, .27, .019)
+          box(parent, stone, side * ledge, height + .48 + step * rise * .22, .065,
+            .32, .073, .33, .015)
+        }
+      }
+    }
+    if (timberFrame) {
+      for (const side of [-1, 1]) {
+        box(parent, timber, side * width * .23, height * .46 - .37, .20, .12, .55, .18, .016)
+          .rotation.x = -.45
+      }
+      if (Math.abs(variation) % 2 === 0) {
+        box(parent, stone, shopX, .57, .16, width * .25, .53, .33, .035)
+      }
+    } else {
+      box(parent, stone, 0, height * .46 + .065, .15, width + .14, .07, .23, .018)
+      for (const x of [-half + .26, half - .26]) {
+        box(parent, wall, x, .8, .14, .38, 1.58, .29, .035)
+        box(parent, stone, x, 1.62, .17, .43, .09, .35, .02)
+      }
+    }
     batchDetails(parent, shell)
     return { object: parent, collision: shell }
   }

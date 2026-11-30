@@ -1,3 +1,4 @@
+import { buildMonastery } from './market-monastery'
 import type { MarketCharacters } from '../rendering/fishmonger'
 import * as THREE from 'three'
 import limewash from '../textures/limewash.jpg'
@@ -28,6 +29,11 @@ const stations = {
   'town-gate': { title: 'Bewachtes Stadttor', text: 'Der Durchgang ist geschlossen. Später führt dieses Tor zu weiteren Schauplätzen. Das heutige Lübecker Burgtor entstand 1444 anstelle eines romanischen Tores. Dieser Rundbogenbau veranschaulicht den älteren Tortyp. Maße, Dach und Standort am Spielmarkt sind rekonstruiert.' },
   'gate-guard-left': { title: 'Ritter an der Torwache', text: 'Halt. Der Durchgang bleibt geschlossen. Auf dem Markt kannst du dich frei umsehen.' },
   'gate-guard-right': { title: 'Ritter an der Torwache', text: 'Jenseits des Tores liegt ein künftiger Schauplatz. Heute endet dein Rundgang auf dieser Seite der Mauer.' },
+  cloister: { title: 'St. Katharinen und St. Johannis', text: 'St. Katharinen war ein Franziskanerkloster. In St. Johannis lebten nach der Trennung von 1245 Zisterzienserinnen. Der Rundgang rückt beide Orte näher zusammen. Treppe, Raumfolge und Personen sind für das Spiel gestaltet.' },
+  guardian: { title: 'Franziskaner-Guardian', text: 'Ich trage die Verantwortung für unsere Brüder und teile die Aufgaben im Konvent ein. Tretet ruhig in die Kirche.' },
+  sacristan: { title: 'Franziskaner-Sakristan', text: 'Ich bereite die Bücher, Leuchter und Gewänder für den Gottesdienst vor.' },
+  abbess: { title: 'Äbtissin von St. Johannis', text: 'Ich leite den Konvent der Schwestern. Unser Haus ist St. Johannis. Der Garten gehört zu unserem eigenen Bereich.' },
+  sister: { title: 'Schwester im Garten', text: 'Ich pflege die Kräuterbeete. Ein Teil der Ernte kommt in die Küche, anderes trocknen wir für den Winter.' },
   well: { title: 'Brunnen am Platz', text: 'Ein Brunnen veranschaulicht, wie Anwohner und Gewerbe Wasser schöpfen konnten. Seine genaue Lage ist eine freie Ergänzung dieser Szene.' },
   council: { title: 'Rathaus und St. Marien', text: 'Markt, Rathaus und St. Marien bildeten ein räumlich enges Zentrum von Handel, städtischer Herrschaft und Religion. Die Fassaden und Sichtachsen sind für diese Szene vereinfacht.' },
 } as const
@@ -116,7 +122,20 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
 
   scene.background = new THREE.Color(0xc4d4dc)
   scene.fog = new THREE.Fog(0xc4d4dc, 32, 65)
-  box(0, -0.12, 6, 43, 0.24, 51, cobble)
+  const wellX = -6.8
+  const wellZ = 16.5
+  const groundPlan = new THREE.Shape([
+    new THREE.Vector2(-21.5, -31.5), new THREE.Vector2(21.5, -31.5),
+    new THREE.Vector2(21.5, 19.5), new THREE.Vector2(-21.5, 19.5),
+  ])
+  groundPlan.holes.push(new THREE.Path().absarc(wellX, -wellZ, 1.04, 0, Math.PI * 2, true))
+  const groundMesh = new THREE.ShapeGeometry(groundPlan, 24)
+  const groundPoints = groundMesh.getAttribute('position')
+  const groundUV = groundMesh.getAttribute('uv')
+  for (let i = 0; i < groundPoints.count; i++) {
+    groundUV.setXY(i, (groundPoints.getX(i) + 21.5) / 43, (groundPoints.getY(i) + 31.5) / 51)
+  }
+  mesh(groundMesh, cobble, 0, 0, 0).rotation.x = -Math.PI / 2
   scene.add(new THREE.HemisphereLight(0xe7eff9, 0x978c7c, 1.10))
   const sun = new THREE.DirectionalLight(0xffe5bc, 2.32)
   sun.position.set(-21, 19, 14)
@@ -128,7 +147,8 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   sun.shadow.normalBias = 0.018
   sun.shadow.autoUpdate = false
   sun.shadow.needsUpdate = true
-  scene.add(sun)
+  sun.target.position.set(11, 0, 9)
+  scene.add(sun, sun.target)
   const updateSky = addMorningSky(scene, sun.position)
   updateSky(0, new THREE.Vector3(0, 1.64, 12.6))
 
@@ -199,6 +219,7 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
       for (let n=0;n<3;n++) house(side*(21.1+n*4.05),lane+edge*(2.62+n*.12),
         3.75,4.2+n*.37,true,edge>0?Math.PI:0,n+3)
     }
+    if (side > 0) continue
     house(side*32.7,lane+.7,6.4,5,true,-side*Math.PI/2,5)
     // Timber works at the mouth leave a view along the lane while blocking travel.
     obstacles.push(new THREE.Box3(new THREE.Vector3(side*16.65-.08,0,lane-2.53),
@@ -474,16 +495,29 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   }
 
   // The wider gate approach doubles as a yard with a well and handcart.
-  const wellX = -6.8
-  const wellZ = 16.5
+  const shaft = new THREE.CylinderGeometry(1.035, 1.035, 2.0, 48, 6, true)
+  const shaftMaterial = brick.clone()
+  shaftMaterial.side = THREE.BackSide
+  mesh(shaft, shaftMaterial, wellX, -.90, wellZ)
+  const water = new THREE.MeshStandardMaterial({ color: 0x4a6255, roughness: .22, metalness: .28 })
+  const pool = mesh(new THREE.CircleGeometry(1.031, 48), water, wellX, -1.74, wellZ)
+  pool.rotation.x = -Math.PI / 2
+  for (let i = 0; i < 5; i++) {
+    const seam = mesh(new THREE.TorusGeometry(1.03, .014, 4, 48), stone, wellX, -.22 - i * .31, wellZ)
+    seam.rotation.x = Math.PI / 2
+  }
   const ring = new THREE.LatheGeometry([
-    [0.93, 0], [1.04, 0.11], [1.04, 0.70], [1.10, 0.76], [1.10, 0.88], [0.8, 0.88], [0.8, 0.17],
+    [1.20, 0], [1.25, 0.11], [1.25, 0.62], [1.31, 0.70], [1.31, 0.80], [1.035, 0.80], [1.035, 0.02],
   ].map(([radius, height]) => new THREE.Vector2(radius, height)), 30)
   mesh(ring, brick, wellX, 0, wellZ)
-  box(wellX, 0.42, wellZ, 1.62, 0.82, 1.62, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), true, 'well')
-  for (const dx of [-0.94, 0.94]) box(wellX + dx, 1.13, wellZ, 0.13, 2.26, 0.13, oak)
-  box(wellX, 2.16, wellZ, 2.2, 0.17, 0.18, oak)
-  box(wellX, 1.75, wellZ, 1.72, 0.14, 0.14, oak)
+  box(wellX, 0.42, wellZ, 2.27, 0.82, 2.27, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), true, 'well')
+  for (const dx of [-1.17, 1.17]) box(wellX + dx, 1.13, wellZ, 0.13, 2.26, 0.13, oak)
+  box(wellX, 2.16, wellZ, 2.60, 0.17, 0.18, oak)
+  const winch = mesh(new THREE.CylinderGeometry(.1, .1, 2.45, 20), oak, wellX, 1.75, wellZ)
+  winch.rotation.z = Math.PI / 2
+  const crank = mesh(new THREE.TorusGeometry(.25, .029, 10, 28), dark, wellX + 1.25, 1.75, wellZ)
+  crank.rotation.y = Math.PI / 2
+  box(wellX + 1.36, 1.99, wellZ, .23, .06, .06, oak)
   box(wellX, 1.29, wellZ, 0.016, 0.88, 0.016, dark)
   mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.24, 14, 1, true), oak, wellX, 0.93, wellZ)
   const cartX = 8.5
@@ -500,11 +534,12 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
   }
   for (const [x, z] of [[8.8, 20.1], [9.48, 20.1], [-13.9, 8.5], [13.8, -5.4]]) barrel(x, z)
 
+  const walks = buildMonastery(scene, solids, obstacles, { brick, stone, oak, roof, cobble, plaster, dark })
   const tick = createMarketPeople(scene, solids, obstacles, characters, speaking)
 
   return {
     solids, obstacles,
-    surfaces: [{ x: 0, z: 5.5, width: 38.9, depth: 47.2, height: 0 }],
+    surfaces: [{ x: 0, z: 5.5, width: 38.9, depth: 47.2, height: 0 }, ...walks],
     exhibits: {} as Record<string, THREE.Vector3>,
     displayBook() {},
     tick(delta: number, viewer: THREE.Vector3) { updateSky(delta, viewer); tick(delta, viewer) },

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { fitGuardArmour } from './market-armour'
 import asset from '../assets/fishmonger/villager.glb?url'
 
 import bartenderUrl from '../assets/fishmonger/bartender.glb?url'
@@ -10,6 +11,7 @@ import elderUrl from '../assets/fishmonger/oldlady.glb?url'
 export interface MarketAppearance {
   face: [number, number, number]
   dress?: boolean
+  habit?: 'guardian' | 'brother' | 'abbess' | 'sister'
   stern?: boolean
   cape: number
   tunic: number
@@ -24,9 +26,10 @@ export async function loadMarketCharacters() {
   const walk = THREE.AnimationClip.findByName(animations, 'walk')
   if (!walk) throw new Error('Missing market character walk animation')
   return (look: MarketAppearance, speaking: () => boolean, id: string) => {
-    if (look.dress || id === 'monk') {
-      const older = id === 'weaver' || id === 'fruit-seller'
-      const selected = id === 'monk' ? monk : older ? elder : bartender
+    const brother = id === 'monk' || look.habit === 'guardian' || look.habit === 'brother'
+    if (look.dress || brother) {
+      const older = id === 'weaver' || id === 'fruit-seller' || look.habit === 'abbess'
+      const selected = brother ? monk : older ? elder : bartender
       const model = clone(selected.scene)
       const bounds = new THREE.Box3().setFromObject(model, true)
       const scale = 1.72 / (bounds.max.y - bounds.min.y)
@@ -35,7 +38,7 @@ export async function loadMarketCharacters() {
       const person = new THREE.Group()
       person.add(model)
       model.updateMatrixWorld(true)
-      const other = id === 'shopper' || id === 'fruit-seller'
+      const other = id === 'shopper' || id === 'fruit-seller' || look.habit === 'sister'
       const head = model.getObjectByName(older ? 'head' : 'Head')
       const headBase = head?.getWorldPosition(new THREE.Vector3())
       model.traverse(node => {
@@ -47,7 +50,19 @@ export async function loadMarketCharacters() {
         node.material = material
         node.frustumCulled = false
         node.receiveShadow = false
-        if (!headBase || !look.dress) return
+        if (look.habit === 'abbess' && material.name === 'Oldady') {
+          material.onBeforeCompile = shader => {
+            shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+              #include <map_fragment>
+              float dyedWool = smoothstep(.012,.10,diffuseColor.b - diffuseColor.g)
+                * smoothstep(.025,.13,diffuseColor.r - diffuseColor.g);
+              vec3 linen = vec3(.60,.54,.44) * (0.65 + dot(diffuseColor.rgb,vec3(.3,.5,.2)));
+              diffuseColor.rgb = mix(diffuseColor.rgb, linen, dyedWool);
+            `)
+          }
+        }
+        if (look.habit && material.name === 'Monk-Body') material.color.setHex(look.tunic).lerp(new THREE.Color(0xffffff), .45)
+        if (!headBase) return
         const geometry = node.geometry.clone()
         const points = geometry.getAttribute('position')
         const inverse = node.matrixWorld.clone().invert()
@@ -58,6 +73,13 @@ export async function loadMarketCharacters() {
           const front = THREE.MathUtils.smoothstep(point.z - headBase.z, .02, .095)
           const cheek = Math.exp(-((dy - .077) ** 2) / .0015)
           const jaw = Math.exp(-((dy - .035) ** 2) / .0008)
+          if (brother) {
+            // Bring the shoulder girdle out and reduce the oversized head above the neck.
+            const shoulder = Math.exp(-((dy + .23) ** 2) / .015)
+            const skull = THREE.MathUtils.smoothstep(dy, .025, .105)
+            point.x *= 1 + shoulder * .085 - skull * .045
+            point.y -= skull * .014
+          }
           point.x *= 1 + front * (other ? .25 * jaw - .10 * cheek : .14 * cheek - .18 * jaw)
           point.z += (other ? .017 : -.009) * front * cheek * Math.exp(-(point.x ** 2) / .0006)
           point.applyMatrix4(inverse)
@@ -65,13 +87,34 @@ export async function loadMarketCharacters() {
         }
         node.geometry = geometry
       })
+      if (look.habit && !brother && head && headBase) {
+        const veil = new THREE.PlaneGeometry(1, 1, 28, 15)
+        const points = veil.getAttribute('position')
+        for (let i = 0; i < points.count; i++) {
+          const angle = 1.10 + (points.getX(i) + .5) * (2 * Math.PI - 2.20)
+          const drop = .5 - points.getY(i)
+          const spread = .018 + .122 * Math.sin(Math.min(1, drop * 1.8) * Math.PI * .5) + drop * .055
+          points.setXYZ(i, Math.sin(angle) * spread, .19 - drop * (look.habit === 'abbess' ? .39 : .32),
+            Math.cos(angle) * spread * .84 - .035)
+        }
+        veil.computeVertexNormals()
+        const veilMesh = new THREE.Mesh(veil, new THREE.MeshStandardMaterial({
+          color: look.cape, roughness: .98, side: THREE.DoubleSide,
+        }))
+        veilMesh.position.copy(headBase)
+        person.add(veilMesh)
+        person.updateMatrixWorld(true)
+        head.attach(veilMesh)
+      }
+      const activeJoints = new Map<THREE.Object3D, THREE.Quaternion>()
       const joint = (name: string, axis = new THREE.Vector3(1, 0, 0)) => {
         const bone = model.getObjectByName(name)
         const rest = bone?.quaternion.clone()
         if (!bone || !rest) return () => {}
         axis.applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert())
+        activeJoints.set(bone, rest)
         const rotation = new THREE.Quaternion()
-        return (angle: number) => bone.quaternion.copy(rest).multiply(rotation.setFromAxisAngle(axis, angle))
+        return (angle: number) => bone.quaternion.multiply(rotation.setFromAxisAngle(axis, angle))
       }
       const left = joint(older ? 'thighL' : 'UpLeg_L')
       const right = joint(older ? 'thighR' : 'UpLeg_R')
@@ -83,21 +126,39 @@ export async function loadMarketCharacters() {
       const forearmLeft = joint(older ? 'forearmL' : 'ForeArm_L')
       const forearmRight = joint(older ? 'forearmR' : 'ForeArm_R')
       const lean = joint(older ? 'chest' : 'Spine1')
-      const pose = (phase: number, walking: number, close: boolean) => {
-        const stride = Math.sin(phase) * walking * (older ? .17 : .29)
+      const swingLeft = joint(older ? 'upper_armL' : 'Arm_L')
+      const swingRight = joint(older ? 'upper_armR' : 'Arm_R')
+      const hips = joint(older ? 'hips' : 'Hips', new THREE.Vector3(0, 0, 1))
+      const lookTowards = joint(older ? 'neck' : 'Neck', new THREE.Vector3(0, 1, 0))
+      let gait = 0
+      let attention = 0
+      let conversation = 0
+      const pose = (phase: number, walking: number, close: boolean, delta: number) => {
+        for (const [bone, rest] of activeJoints) bone.quaternion.copy(rest)
+        gait += delta * 8.9
+        attention = THREE.MathUtils.damp(attention, Number(close), 5, delta)
+        conversation = THREE.MathUtils.damp(conversation, Number(speaking()), 4, delta)
+        const stride = Math.sin(gait) * walking * (older ? .24 : .34)
+        const sway = Math.cos(gait) * walking
+        const breathe = Math.sin(phase * .55)
+        const gesture = conversation * (.55 + .45 * Math.sin(phase * 1.35))
         left(stride)
         right(-stride)
-        kneeLeft(Math.max(0, stride) * .75)
-        kneeRight(Math.max(0, -stride) * .75)
-        armLeft((older ? -.32 : -.73) - stride * .15)
-        armRight((older ? .32 : .73) + stride * .15 + (speaking() ? .10 * Math.sin(phase) : 0))
-        forearmLeft(-.08 - Math.max(0, stride) * .25)
-        forearmRight(-.10 + Math.min(0, stride) * .25 - (speaking() ? .12 : 0))
-        lean((other ? .06 : -.025) + Math.sin(phase) * .012)
-        nod((close ? -.05 : .04) + Math.sin(phase) * (speaking() ? .045 : .012))
-        return 0
+        kneeLeft(Math.max(0, stride) * 1.4)
+        kneeRight(Math.max(0, -stride) * 1.4)
+        swingLeft(-stride * .5)
+        swingRight(stride * .52)
+        armLeft((older ? -.18 : -.57) - sway * .07 - gesture * .08)
+        armRight((older ? .18 : .57) - sway * .07 + gesture * .16)
+        forearmLeft(-.11 - Math.max(0, stride) * .35 - gesture * .24)
+        forearmRight(-.13 + Math.min(0, stride) * .38 - gesture * .44)
+        hips(sway * .046 + breathe * .014)
+        lean((other ? .046 : -.02) + breathe * .024 + stride * .1)
+        nod(.045 - attention * .09 + breathe * .025 + gesture * .065)
+        lookTowards(Math.sin(phase * .7) * (.085 - attention * .065))
+        return Math.abs(Math.sin(gait)) * walking * .021
       }
-      pose(0, 0, false)
+      pose(0, 0, false, 0)
       return { person, shadow: new THREE.Group(), pose }
     }
     const person = new THREE.Group()
@@ -155,15 +216,16 @@ export async function loadMarketCharacters() {
       object.receiveShadow = false
     })
     const head = character.getObjectByName('Head')!
-    if (look.hat) {
-      const metal = look.hat === 'helmet'
-      const crown = metal ? .185 : .166
+    if (look.hat === 'helmet') {
+      fitGuardArmour(person, character, look.size, look.cape)
+    } else if (look.hat) {
+      const crown = .166
       const profile = [[.027, 0], [crown, 0], [crown, .018], [crown * .94, .040],
         [crown * .91, .125], [crown * .62, .182], [0, .203]]
       const hat = new THREE.Mesh(new THREE.LatheGeometry(
         profile.map(([r, y]) => new THREE.Vector2(r, y)), 32),
       new THREE.MeshStandardMaterial({
-        color: metal ? look.tunic : look.cape, metalness: metal ? .82 : 0, roughness: metal ? .44 : .9,
+        color: look.cape, roughness: .94,
         side: THREE.DoubleSide,
       }))
       hat.position.set(0, 1.648 * look.size[1], -.006)

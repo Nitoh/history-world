@@ -25,35 +25,7 @@ function station(id: string | null) {
   return id && Object.hasOwn(stations, id) ? id as keyof typeof stations : undefined
 }
 
-const voices: Record<string, [string, number, number]> = {
-  'gate-guard-left': ['Halt. Das Tor bleibt geschlossen. Geht zurück zum Markt.', .73, .83],
-  'gate-guard-right': ['Hier endet der Durchgang. Auf dem Markt könnt Ihr Euch frei umsehen.', .84, .88],
-  fishmonger: ['Frischer Fisch am Stand. Den übrigen Fang machen wir mit Salz haltbar.', .93, .94],
-  clothier: ['Fühlt den Unterschied. Dieser Stoff hier ist dichter gewebt.', 1.13, .93],
-  weaver: ['Ich suche einen dichten Stoff für einen Mantel.', 1.04, .87],
-  cook: ['Erst sehe ich mir den Fang an. Dann gehe ich weiter.', .96, 1],
-  potter: ['Hier findet Ihr Krüge und Schalen.', .88, .87],
-  'fruit-seller': ['Seht Euch die Auslage an. Welchen Apfel möchtet Ihr?', 1.21, .98],
-  porter: ['Die Waren müssen vom Schiff zum Speicher und dann hierher.', .82, .94],
-  monk: ['Guten Morgen. Ich bin auf dem Weg durch die Stadt.', .83, .93],
-  shopper: ['Ich sehe mich nach Waren aus dem Umland um.', 1.16, .88],
-  journeyman: ['Ich bin Handwerksgeselle. Heute führt mich mein Weg über den Markt.', 1.01, .99],
-}
-let utterance: SpeechSynthesisUtterance | undefined
-function speak(id: string) {
-  const line = voices[id]
-  if (!line || !window.speechSynthesis) return
-  const [text, pitch, rate] = line
-  utterance = new SpeechSynthesisUtterance(text)
-  utterance.lang = 'de-DE'
-  utterance.pitch = pitch
-  utterance.rate = rate
-  window.speechSynthesis.speak(utterance)
-}
-
 function closeDialogue() {
-  if (utterance) window.speechSynthesis.cancel()
-  utterance = undefined
   seen.value = undefined
   window.clearTimeout(closeTimer)
   window.clearInterval(distanceTimer)
@@ -64,7 +36,6 @@ function showDialogue(id: string) {
   const speaker = station(id)
   if (!speaker) return
   seen.value = speaker
-  speak(speaker)
   closeTimer = window.setTimeout(closeDialogue, 16_000)
   distanceTimer = window.setInterval(() => {
     if ((world?.targetDistance(speaker) ?? Infinity) > 3.2) closeDialogue()
@@ -130,7 +101,7 @@ onBeforeUnmount(() => { closed = true; closeDialogue(); world?.dispose() })
       <p v-if="!active && context" class="context">{{ context }}</p>
       <p v-if="unavailable">Der 3D-Schauplatz konnte auf diesem Gerät nicht geladen werden.</p>
       <button v-else-if="!active" class="primary" @click="start">Markt erkunden</button>
-      <span v-if="active && !touch" class="market-controls">WASD · Maus · E zum Ansprechen oder Untersuchen · R zurück</span>
+      <span v-if="active && !touch" class="market-controls">WASD · Maus · E zum Ansprechen oder Untersuchen · Kloster im Osten · R zurück</span>
     </div>
     <div v-if="active" class="aim" :class="{ 'has-target': focused }" aria-hidden="true">+</div>
     <div v-if="active && focused && target !== seen" class="target" role="status">{{ focused.title }}{{ touch ? '' : ' · E' }}</div>
@@ -145,7 +116,7 @@ onBeforeUnmount(() => { closed = true; closeDialogue(); world?.dispose() })
           @pointerdown.prevent="hold($event, key)" @pointerup="world?.setMovement(key, false)"
           @pointercancel="world?.setMovement(key, false)" @lostpointercapture="world?.setMovement(key, false)">{{ icon }}</button>
       </div>
-      <button class="primary touch-inspect" :disabled="!focused" @click="world?.inspect()">{{ target && ['clothier','fishmonger','porter','monk','shopper','journeyman','gate-guard-left','gate-guard-right'].includes(target) ? 'Ansprechen' : 'Untersuchen' }}</button>
+      <button class="primary touch-inspect" :disabled="!focused" @click="world?.inspect()">{{ target && ['clothier','fishmonger','porter','monk','guardian','sacristan','abbess','sister','shopper','journeyman','gate-guard-left','gate-guard-right'].includes(target) ? 'Ansprechen' : 'Untersuchen' }}</button>
     </div>
   </div>
 </template>

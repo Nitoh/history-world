@@ -6,6 +6,7 @@ interface PersonSpec {
   route: [number, number][]
   pause?: number
   heading?: number
+  height?: number
 }
 
 const people: PersonSpec[] = [
@@ -15,13 +16,17 @@ const people: PersonSpec[] = [
   { id: 'fishmonger', route: [[5.05, 4.38]], heading: -0.15 },
   { id: 'weaver', pause: 4, route: [[-3.92, 7.04], [-3.84, 2.2], [-5.6, 0.1], [-4.1, 2.3]] },
   { id: 'monk', route: [[-1.4, -4.2]], heading: 0.25 },
+  { id: 'guardian', height: .84, route: [[38.3, 11.74]], heading: -Math.PI / 2 },
+  { id: 'sacristan', height: .84, pause: 2, route: [[42.2, 14.5], [43.4, 14.65], [39.4, 14.55]] },
+  { id: 'abbess', height: .84, route: [[50.2, 10.28]], heading: Math.PI / 2 },
+  { id: 'sister', height: .84, pause: 2, route: [[49.1, 16.13], [51.85, 16.3], [52.0, 13.8], [48, 13.5], [47.5, 16.11]] },
   { id: 'cook', pause: 3, route: [[4.8, 6.92], [3.4, 8.24], [3.45, 1.64], [6.2, 0.24], [3.4, 1.8], [3.4, 7.85]] },
   { id: 'potter', heading: 0.18, route: [[6.18, -2.2]] },
   { id: 'fruit-seller', heading: -0.21, route: [[-6.21, -2.31]] },
   { id: 'lane-resident', pause: 1.8,
     route: [[-23,3.35],[-27,4.12],[-21.6,3.79]] },
   { id: 'lane-carrier',
-    route: [[22,13.64],[27.4,13.17],[24.3,14.05]] },
+    route: [[22,14.80],[27.4,14.87],[24.3,14.95]] },
   { id: 'porter', route: [[-2.6, -6], [1.85, -5.6], [2.46, 3.75], [1.18, 8.4], [-2.7, 8.15], [-2.75, 1.25]] },
   { id: 'shopper', route: [[-9, 7.7], [-8.5, 2], [-8.7, -4.5], [-10.45, -5.8], [-11.0, 2.15], [-10.6, 7.4]] },
   { id: 'journeyman', route: [[10.05, -6], [8.75, -2.7], [8.9, 3.1], [10.6, 7.6], [11.65, 2]] },
@@ -33,7 +38,11 @@ const appearances: Record<string, MarketAppearance> = {
   clothier: { dress: true, face: [-.21,-.006,.08], cape: 0x80645b, tunic: 0x564466, hair: 0x713c26, hat: 'hood', size: [.84, .99, .87] },
   fishmonger: { face: [0,0,0], cape: 0x9f9f9f, tunic: 0xbababa, hair: 0xffffff, size: [1, 1, 1] },
   weaver: { dress: true, face: [-.14,.004,-.06], cape: 0x738087, tunic: 0x655341, hair: 0x633f24, hat: 'cap', size: [.85, .98, .85] },
-  monk: { face: [0, 0, 0], cape: 0x634f3c, tunic: 0x634f3c, hair: 0xffffff, size: [.96, 1.02, .96] },
+  monk: { face: [0, 0, 0], cape: 0x634f3c, tunic: 0x634f3c, hair: 0xffffff, size: [1.01, 1.025, .97] },
+  guardian: { habit: 'guardian', face: [.08, .004, .05], cape: 0x6a543e, tunic: 0x91765b, hair: 0xffffff, size: [1, 1.04, 1] },
+  sacristan: { habit: 'brother', face: [-.12, -.006, .05], cape: 0x55473c, tunic: 0x725b46, hair: 0xffffff, size: [.91, .98, .91] },
+  abbess: { habit: 'abbess', dress: true, face: [.12, .006, .05], cape: 0x4e4b44, tunic: 0xc4b8a0, hair: 0xffffff, size: [.9, 1, .92] },
+  sister: { habit: 'sister', dress: true, face: [-.12, -.006, .05], cape: 0x827866, tunic: 0xb4a58f, hair: 0xffffff, size: [.86, .95, .88] },
   cook: { face: [.22,.015,.05], cape: 0xae7545, tunic: 0x744b35, hair: 0x57331c, size: [1.10, .99, 1.12] },
   potter: { face: [-.05,.021,-.03], cape: 0x566a83, tunic: 0x9e654a, hair: 0x7b5e3d, hat: 'cap', size: [.98, 1.01, .97] },
   'fruit-seller': { dress: true, face: [-.26,-.01,.12], cape: 0xb18c92, tunic: 0x53705c, hair: 0x69452e, hat: 'hood', size: [.96, .91, 1.0] },
@@ -56,7 +65,7 @@ export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], ob
     target.userData.exhibitId = spec.id
     person.add(target)
     targets.push(target)
-    person.position.set(spec.route[0][0], 0, spec.route[0][1])
+    person.position.set(spec.route[0][0], spec.height ?? 0, spec.route[0][1])
     person.rotation.y = spec.heading ?? 0
     shadow.position.set(person.position.x, 0.006, person.position.z)
     scene.add(person, shadow)
@@ -69,8 +78,8 @@ export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], ob
   function updateBounds(actor: typeof actors[number]) {
     const { x, z } = actor.person.position
     const halfWidth = 0.23 * actor.person.scale.x
-    actor.bounds.min.set(x - halfWidth, 0, z - 0.21)
-    actor.bounds.max.set(x + halfWidth, 1.75 * actor.person.scale.y, z + 0.21)
+    actor.bounds.min.set(x - halfWidth, actor.spec.height ?? 0, z - 0.21)
+    actor.bounds.max.set(x + halfWidth, (actor.spec.height ?? 0) + 1.75 * actor.person.scale.y, z + 0.21)
   }
   actors.forEach(updateBounds)
   const step = new THREE.Vector3()
@@ -100,7 +109,7 @@ export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], ob
       }
       actor.walking = THREE.MathUtils.damp(actor.walking, Number(walking), 9, delta)
       actor.phase += delta * (walking ? 8.9 : 2)
-      position.y = actor.pose(actor.phase, actor.walking, isClose, delta)
+      position.y = (actor.spec.height ?? 0) + actor.pose(actor.phase, actor.walking, isClose, delta)
       actor.shadow.position.set(position.x, 0.006, position.z)
       updateBounds(actor)
 

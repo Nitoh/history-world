@@ -203,3 +203,13 @@ Marktfiguren: [Medieval Villager von Grab3D](https://grab3d.com/models/character
 - **Old Lady** von CDmir. CC0 laut [Originalquelle](https://opengameart.org/content/old-lady). Verwendet werden Geometrie, Skelett und die gepackte Farbtextur. Die ursprüngliche Sitzanimation und die Requisiten sind im Spiel nicht enthalten.
 - **Monk** von CDmir mit TinyWorlds. CC0 laut [Originalquelle](https://opengameart.org/content/monk). Verwendet werden Geometrie, Skelett und die gepackten Farbtexturen für Gesicht und Gewand.
 - **Medieval Villager** von Grab3D. Das bestehende CC0-Modell liefert Geometrie, Texturen und die Gehbewegung der übrigen Figuren. Die übrigen Posen sowie die Bewegungen der drei neuen Modelle erzeugt der Spielcode.
+
+### Klosterrundgang um 1400
+
+Der östliche Marktweg führt zu einer spielerischen Verdichtung zweier Lübecker Einrichtungen. St. Katharinen war ein Franziskanerkonvent. St. Johannis bestand nach der Trennung des Doppelklosters 1245 als Zisterzienserinnenkonvent weiter. Die Kirche mit ihren Brüdern und der anschließende Johannishof mit seinen Schwestern stehen für getrennte Gemeinschaften. Weglänge, Freitreppe, Innenräume, Garten und Dialoge sind für die Szene gestaltet. Die Gewandunterschiede sind gestalterisch und bilden keine belegte Ranguniform ab.
+
+- [Hansestadt Lübeck, Geschichtliche Zeittafel](https://www.luebeck.de/de/stadtleben/tourismus/luebeck/geschichte/zeittafel)
+- [Lübecker Museen, Katharinenkirche](https://www.museen.luebeck.de/de/stadtleben/tourismus/luebeck/sehenswuerdigkeiten/kirchen/katharinenkirche.html)
+- [Hansestadt Lübeck, Geschichte der Stiftungen und des Johannisklosters](https://www.luebeck.de/de/rathaus/politik/pil/bi/wicket/resource/org.apache.wicket.Application/doc1566947.pdf)
+
+Die neuen Klosterbauteile, Brunnenbeschläge, Rüstungen, Schleier und Animationen entstehen im Spielcode. Die Szene verwendet die vorhandenen Marktmaterialien sowie die oben genannten Figurenmodelle. Die beiden Wachen tragen eine interpretierte Kombination aus Eisenhut und Plattenschutz. Gespräche erscheinen als Text.
