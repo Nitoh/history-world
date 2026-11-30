@@ -1,3 +1,4 @@
+import { plantCloisterGarden } from './cloister-garden'
 import { buildCityHorizon } from './city-horizon'
 import * as THREE from 'three'
 import retableUrl from '../textures/berswordt.jpg'
@@ -80,13 +81,14 @@ export function buildConventWing({scene,targets,materials,box,piece,paving,arch}
   box('brick',62.22,3.0,10.3,.35,4.4,9.0,true)
   box('brick',54.15,3.25,14.89,16.4,4.9,.4,true)
   for(const side of [-1,1]){
-    box('roof',54.1,4.68,10.3+side*3.05,16.3,.16,2.88).rotation.x=side*.18
+    // Keep the garden open to daylight and the writing chamber clear at eye height.
+    if (side < 0) box('roof',50.43,6.70,7.23,9.0,.16,2.9).rotation.x=-.18
     for(const x of [47,50.3,53.6,56.9,60.2]){
-      piece(new THREE.CylinderGeometry(.11,.17,3.41,12),'stone',x,2.54,10.3+side*2.13)
-      box('stone',x,1.0,10.3+side*2.13,.41,.32,.41,true)
+      piece(new THREE.CylinderGeometry(.11,.17,3.41,12),'stone',x,2.54,(side<0 ? 8.17 : 14.51))
+      box('stone',x,1.0,(side<0 ? 8.17 : 14.51),.41,.32,.41,true)
     }
   }
-  box('brick',56.5,2.43,13.27,.34,3.18,3.0,true)
+  box('brick',56.5,2.245,13.27,.34,2.81,3.0,true)
   const seat=box('oak',59.25,1.32,13.66,3.9,.96,.43,true)
   mark(seat,'chapter')
   // The women's receiving garden is enclosed, with its own threshold and notice.
@@ -95,10 +97,7 @@ export function buildConventWing({scene,targets,materials,box,piece,paving,arch}
     box('stone',x,1.98,11.12,length+.05,.08,.32)
   }
   mark(box('oak',50.53,2.17,11.10,.44,.45,.13),'johannis')
-  for(const x of [47.35,54.47]){
-    box('brick',x,1.04,13.66,1.75,.40,.85,true)
-    box('dark',x,1.26,13.66,1.65,.04,.75)
-  }
+  plantCloisterGarden(scene, box, 13.5)
   // 18 risers running east. The landing continues into a distinct furnished room.
   for(let i=0;i<18;i++){
     const x=49.18+i*.33, y=floor+(i+1)*.17
@@ -109,9 +108,27 @@ export function buildConventWing({scene,targets,materials,box,piece,paving,arch}
   paving(58.15,7.36,6.39,2.20,upper,'oak')
   paving(58.15,11.15,6.39,5.38,upper,'oak')
   for(const side of [-1,1]) {
-    box('brick',58.15,5.48,10.03+side*3.87,6.55,3.16,.28,true)
+    const wallZ = 10.03 + side * 3.87
+    if (side < 0) box('brick',58.15,5.48,wallZ,6.55,3.16,.28,true)
+    else {
+      box('brick',58.15,4.42,wallZ,6.55,1.04,.34,true)
+      box('brick',58.15,6.76,wallZ,6.55,.60,.34,true)
+      for (const [x,w] of [[55.49,1.22],[58.15,1.80],[60.81,1.22]]) {
+        box('brick',x,5.70,wallZ,w,1.53,.34,true)
+      }
+      for (const x of [56.68,59.62]) {
+        box('stone',x,4.96,wallZ,1.32,.12,.52)
+        box('stone',x,5.68,wallZ,.08,1.49,.18)
+        box('stone',x,5.99,wallZ,1.22,.065,.18)
+      }
+    }
     box('roof',58.15,7.57,10.03+side*2.0,7,.17,4.57).rotation.x=side*.45
   }
+  // The boarded ceiling closes the roof void at both gable ends.
+  box('oak',58.16,7.07,10.03,6.73,.14,8.02)
+  box('brick',54.87,6.65,7.47,.28,.84,2.76)
+  box('brick',54.87,5.48,8.65,.28,3.16,.41,true)
+  box('stone',54.87,6.23,7.34,.40,.19,2.14)
   // A deep east window lights the writing desk. The opening passes through the wall.
   for (const side of [-1,1]) box('brick',61.49,5.46,10.02+side*2.69,.30,3.12,2.46,true)
   box('brick',61.49,4.38,10.02,.30,.96,3.0,true)
@@ -131,7 +148,20 @@ export function buildConventWing({scene,targets,materials,box,piece,paving,arch}
   mark(desk,'scriptorium')
   for(const x of [59.15,60.05]) for(const z of [11.27,12.63]) box('oak',x,4.36,z,.09,.92,.09)
   box('plaster',59.6,4.91,11.9,.62,.04,.42)
-  const sunlight=new THREE.PointLight(0xffdec0,100,19)
+  // Shelved codices, a reading stool and a second writing place.
+  for (const x of [55.34,57.4]) box('oak',x,4.94,13.43,.09,2.1,.42)
+  for (let tier=0;tier<3;tier++) {
+    const y=4.18+tier*.65
+    box('oak',56.37,y,13.43,2.15,.085,.45)
+    for (let i=0;i<8;i++) {
+      const h=.29+.13*Math.abs(Math.sin(i*2+tier)), x=55.54+i*.19
+      box(i%3?'dark':'oak',x,y+.05+h/2,13.39,.14,h,.30)
+      box('plaster',x,y+.05+h,13.40,.11,.015,.25)
+    }
+  }
+  box('oak',58.59,4.38,11.91,.54,.10,.55,true)
+  for(const x of [58.39,58.79]) for(const z of [11.71,12.11]) box('oak',x,4.14,z,.07,.45,.07)
+  const sunlight=new THREE.PointLight(0xffdec0,34,19)
   sunlight.position.set(58.8,5.4,13.5)
   scene.add(sunlight)
   buildCityHorizon(box)

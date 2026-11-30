@@ -29,6 +29,9 @@ export function conventMotion(model: THREE.Object3D, older: boolean, other: bool
   const ankleRight = joint(older ? 'footR' : 'Foot_R')
   const turn = joint(older ? 'chest' : 'Spine1', new THREE.Vector3(0, 1, 0))
   const palm = joint(older ? 'handR' : 'Hand_R', new THREE.Vector3(0, 0, 1))
+  const shoulderLeft = joint(older ? 'shoulderL' : 'Shoulder_L', new THREE.Vector3(0,1,0))
+  const shoulderRight = joint(older ? 'shoulderR' : 'Shoulder_R', new THREE.Vector3(0,1,0))
+  const restsHand = ['monk','guardian','abbess','clothier'].includes(id)
   const rhythm = id === 'guardian' ? .68 : id === 'sacristan' ? 1.17 : older ? .83 : 1
   const fingers = ['L','R'].flatMap(side =>
     ['index','middle','ring','pinky'].flatMap((digit,index) =>
@@ -53,12 +56,15 @@ export function conventMotion(model: THREE.Object3D, older: boolean, other: bool
     right(-stride)
     kneeLeft(Math.max(0, stride) * 1.4)
     kneeRight(Math.max(0, -stride) * 1.4)
-    swingLeft(-stride * .95 - .13 * breathe - gesture * .33)
+    const resting = (1 - walking) * (1 - conversation)
+    shoulderLeft(.08 * breathe - stride * .27)
+    shoulderRight(-.06 * breathe + stride * .23)
+    swingLeft(-resting * (restsHand ? .38 : .16) -stride * .95 - .13 * breathe - gesture * .33)
     swingRight(stride * .93 + .11 * breathe - gesture * .47)
     armLeft((older ? -.18 : -.57) - sway * .07 - gesture * .08)
     armRight((older ? .18 : .57) - sway * .07 + gesture * .16)
-    forearmLeft(-.22 - .13 * breathe - Math.max(0, stride) * .35 - gesture * .24)
-    forearmRight(-.28 + .16 * breathe + Math.min(0, stride) * .38 - gesture * .44)
+    forearmLeft(-resting * (restsHand ? .70 : .19) - .22 - .13 * breathe - Math.max(0, stride) * .35 - gesture * .24)
+    forearmRight(-resting * (id === 'sister' ? .63 : .18) - .28 + .16 * breathe + Math.min(0, stride) * .38 - gesture * .44)
     ankleLeft(-.45 * stride - .19 * Math.max(0, Math.sin(gait + .8)) * walking)
     ankleRight(.45 * stride - .19 * Math.max(0, -Math.sin(gait + .8)) * walking)
     turn(-stride * .34 + breathe * .04 + gesture * .11)

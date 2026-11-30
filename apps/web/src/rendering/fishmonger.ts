@@ -1,3 +1,5 @@
+import { makeGarmentFinish } from './market-clothing'
+import { marketStride } from './market-stride'
 import { conventMotion } from './convent-motion'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -24,6 +26,7 @@ export interface MarketAppearance {
 export async function loadMarketCharacters() {
   const loader = new GLTFLoader()
   const [{ scene: template, animations }, bartender, elder, monk] = await Promise.all([asset, bartenderUrl, elderUrl, monkUrl].map(url => loader.loadAsync(url)))
+  const finishGarment = makeGarmentFinish()
   const walk = THREE.AnimationClip.findByName(animations, 'walk')
   if (!walk) throw new Error('Missing market character walk animation')
   return (look: MarketAppearance, speaking: () => boolean, id: string) => {
@@ -46,6 +49,11 @@ export async function loadMarketCharacters() {
         if (!(node instanceof THREE.SkinnedMesh)) return
         const material = (node.material as THREE.MeshStandardMaterial).clone()
         if (material.map) material.map.anisotropy = 8
+        if (brother && material.name === 'Hair') {
+          const grey = id === 'guardian' ? .78 : id === 'sacristan' ? .35 : .05
+          material.emissive.setRGB(grey*.09,grey*.077,grey*.063)
+          material.color.setHex(id === 'sacristan' ? 0x97633e : 0xffffff)
+        }
         if (material.name === 'Body') material.color.setHex(look.tunic)
         material.roughness = Math.max(material.roughness, .78)
         node.material = material
@@ -55,8 +63,8 @@ export async function loadMarketCharacters() {
           material.onBeforeCompile = shader => {
             shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
               #include <map_fragment>
-              float dyedWool = smoothstep(.012,.10,diffuseColor.b - diffuseColor.g)
-                * smoothstep(.025,.13,diffuseColor.r - diffuseColor.g);
+              float dyedWool = smoothstep(.0008,.009,diffuseColor.b - diffuseColor.g)
+                * smoothstep(.004,.023,diffuseColor.r - diffuseColor.g);
               vec3 linen = vec3(.60,.54,.44) * (0.65 + dot(diffuseColor.rgb,vec3(.3,.5,.2)));
               diffuseColor.rgb = mix(diffuseColor.rgb, linen, dyedWool);
             `)
@@ -81,12 +89,44 @@ export async function loadMarketCharacters() {
             point.x *= 1 + shoulder * .07 - skull * .065 + front * (jaw * look.face[0] + cheek * look.face[2])
             point.z += front * cheek * look.face[1] * 2.2
             point.y -= skull * .014
+            if (material.name === 'Monk-Head' || material.name === 'Hair') {
+              const brow = Math.exp(-((dy-.118)**2)/.00065)
+              const chin = Math.exp(-((dy-.028)**2)/.0012)
+              const bridge = Math.exp(-((point.x-headBase.x)**2)/.00018)
+              const elder = id === 'guardian' ? 1 : id === 'sacristan' ? -.75 : 0
+              point.x += (point.x-headBase.x)*elder*(.14*chin-.10*cheek)
+              point.z += front*elder*(.017*brow+.022*bridge*cheek+.012*chin)
+              point.y -= elder*(chin*.014+brow*.006)
+            }
+            // Tailor the hanging habit about the hips. Preserve sleeves, wrists and face.
+            if (material.name === 'Monk-Body') {
+              const h = point.y / look.size[1]
+              const center = 1 - THREE.MathUtils.smoothstep(Math.abs(point.x), .18, .32)
+              const belt = Math.exp(-((h - 1.02) ** 2) / .062)
+              point.x *= 1 - center * (.15 * belt + .06)
+              point.z *= 1 - center * (.30 * belt + .09)
+              const skirt = (1 - THREE.MathUtils.smoothstep(h,.45,.95)) * center
+              const pleat = .011 * Math.cos(9 * Math.atan2(point.x,point.z)) * skirt
+              const radius = Math.max(.001,Math.hypot(point.x,point.z))
+              point.x += pleat * point.x / radius
+              point.z += pleat * point.z / radius
+            }
           }
           point.x *= 1 + front * (other ? .25 * jaw - .10 * cheek : .14 * cheek - .18 * jaw)
           point.z += (other ? .017 : -.009) * front * cheek * Math.exp(-(point.x ** 2) / .0006)
           point.applyMatrix4(inverse)
           points.setXYZ(i, point.x, point.y, point.z)
         }
+        if (material.name === 'Body' || material.name === 'Monk-Body') {
+          const cloth = new Float32Array(points.count * 3)
+          for (let i=0;i<points.count;i++) {
+            point.fromBufferAttribute(points,i).applyMatrix4(node.matrixWorld)
+            point.toArray(cloth,i*3)
+          }
+          geometry.setAttribute('garmentRest',new THREE.BufferAttribute(cloth,3))
+          finishGarment(material)
+        }
+        geometry.computeVertexNormals()
         node.geometry = geometry
       })
       if (look.habit && !brother && head && headBase) {
@@ -95,8 +135,8 @@ export async function loadMarketCharacters() {
         for (let i = 0; i < points.count; i++) {
           const angle = 1.10 + (points.getX(i) + .5) * (2 * Math.PI - 2.20)
           const drop = .5 - points.getY(i)
-          const spread = .018 + .122 * Math.sin(Math.min(1, drop * 1.8) * Math.PI * .5) + drop * .055
-          points.setXYZ(i, Math.sin(angle) * spread, .19 - drop * (look.habit === 'abbess' ? .39 : .32),
+          const spread = .011 + .096 * Math.sin(Math.min(1, drop * 2.7) * Math.PI * .5) + drop * .039
+          points.setXYZ(i, Math.sin(angle) * spread, .158 - drop * (look.habit === 'abbess' ? .36 : .29),
             Math.cos(angle) * spread * .84 - .035)
         }
         veil.computeVertexNormals()
@@ -108,7 +148,13 @@ export async function loadMarketCharacters() {
         person.updateMatrixWorld(true)
         head.attach(veilMesh)
       }
-      const pose = conventMotion(model, older, other, id, speaking)
+      const stance = conventMotion(model, older, other, id, speaking)
+      const stride = marketStride(template, walk, model, older)
+      function pose(phase: number, moving: number, close: boolean, dt: number) {
+        const rise = stance(phase, moving * .18, close, dt)
+        stride(dt, moving)
+        return rise
+      }
       return { person, shadow: new THREE.Group(), pose }
     }
     const person = new THREE.Group()

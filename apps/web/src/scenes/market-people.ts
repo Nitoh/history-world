@@ -15,11 +15,11 @@ const people: PersonSpec[] = [
   { id: 'clothier', route: [[-4.8, 4.64]], heading: 0.12 },
   { id: 'fishmonger', route: [[5.05, 4.38]], heading: -0.15 },
   { id: 'weaver', pause: 4, route: [[-3.92, 7.04], [-3.84, 2.2], [-5.6, 0.1], [-4.1, 2.3]] },
-  { id: 'monk', route: [[-1.4, -4.2]], heading: 0.25 },
+  { id: 'monk', pause: 3.2, route: [[-1.4, -4.2], [-.85,-.8], [-1.6,1.3], [-2.0,-.55]], heading: 0.25 },
   { id: 'guardian', height: .84, route: [[38.3, 11.74]], heading: -Math.PI / 2 },
   { id: 'sacristan', height: .84, pause: 2, route: [[42.2, 14.5], [43.4, 14.65], [39.4, 14.55]] },
   { id: 'abbess', height: .84, route: [[52.2, 25.4]], heading: Math.PI / 2 },
-  { id: 'sister', height: .84, pause: 2, route: [[48.3, 25.8], [51.05, 26.35], [50.7, 27.35], [47.3, 26.9]] },
+  { id: 'sister', height: .84, pause: 2, route: [[50.95, 25.8], [51.65, 26.35], [51.43, 27.35], [50.52, 27.24]] },
   { id: 'cook', pause: 3, route: [[4.8, 6.92], [3.4, 8.24], [3.45, 1.64], [6.2, 0.24], [3.4, 1.8], [3.4, 7.85]] },
   { id: 'potter', heading: 0.18, route: [[6.18, -2.2]] },
   { id: 'fruit-seller', heading: -0.21, route: [[-6.21, -2.31]] },
@@ -98,7 +98,9 @@ export function createMarketPeople(scene: THREE.Scene, targets: THREE.Mesh[], ob
         const direction = Math.atan2(step.x, step.z)
         const angle = direction - actor.person.rotation.y
         actor.person.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, delta * 5)
-        position.addScaledVector(step, Math.min(distance, delta * 1.02) / distance)
+        const alignment = Math.max(0, Math.cos(direction - actor.person.rotation.y))
+        const speed = 1.02 * alignment * (.15 + .85 * actor.walking)
+        position.addScaledVector(step, Math.min(distance, delta * speed) / distance)
       } else if (!permanentStand && !isClose && distance <= 0.06) {
         actor.waiting = actor.spec.pause ?? 0
         actor.waypoint = (actor.waypoint + 1) % actor.spec.route.length

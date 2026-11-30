@@ -34,6 +34,15 @@ export function fitGuardArmour(person: THREE.Group, character: THREE.Object3D, s
   const chest = new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, .37, 2.39)
   chest.scale(.245, .275, .163)
   part(chest, steel, 'Spine', 0, 1.159, .024)
+  const back = new THREE.LatheGeometry([[.19,-.24],[.213,-.17],[.267,.08],[.22,.185],[.132,.219]]
+    .map(([r,y])=>new THREE.Vector2(r,y)),32,Math.PI*.46,Math.PI*1.08)
+  back.scale(1,1,.88)
+  part(back, steel, 'Spine', 0, 1.19, -.012)
+  for (const side of [-1,1]) {
+    const strap = part(new THREE.BoxGeometry(.058,.27,.019),straps,'Spine',side*.151,1.26,-.199)
+    strap.rotateZ(side*.15)
+    part(new THREE.BoxGeometry(.067,.034,.025),edges,'Spine',side*.157,1.23,-.211)
+  }
   for (const y of [.99, .925, .86]) {
     part(new THREE.CylinderGeometry(.19, .219, .085, 26, 1, true), steel, 'Spine', 0, y, .009).scale.z *= .72
   }

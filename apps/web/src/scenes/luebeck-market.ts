@@ -156,12 +156,12 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     solids.push(collision)
   }
   for (const [index, x] of [-14.3, -10.7, -7.15, 8.3, 12.2, 15.4].entries()) {
-    house(x, -12 + (index % 2) * 0.38, 3.15, 4.8 + (index % 3) * 0.62, index % 2 === 0, 0, index)
+    house(x, -12 + (index % 2) * 0.38, [3.34, 3.62, 3.25, 4.05, 3.40, 2.82][index], 4.8 + (index % 3) * 0.62, index % 2 === 0, 0, index)
   }
   for (const side of [-1, 1]) {
     for (let z = -11; z <= 24; z += 4.9) {
       if (Math.abs(z - (side < 0 ? 3.7 : 13.5)) < 0.1) continue
-      house(side * 16.8, z, 4.3, 5.2 + (Math.round(z) % 3 + 2) * 0.24,
+      house(side * (16.8 + .23 * Math.sin(z)), z, 4.46 + .25 * Math.cos(z), 5.2 + (Math.round(z) % 3 + 2) * 0.24,
         z < 0 || z > 12, -side * Math.PI / 2, Math.round(z))
     }
   }
@@ -192,8 +192,8 @@ export function buildMarket(scene: THREE.Scene, anisotropy: number, redraw: () =
     }
     if (side < 0) box(side * 26.5, -.10, lane, 10, .20, 5.8, cobble)
     for (const edge of [-1,1]) {
-      for (let n=0;n<3;n++) house(side*(21.1+n*4.05),lane+edge*(2.62+n*.12),
-        3.75,4.2+n*.37,true,edge>0?Math.PI:0,n+3)
+      for (let n=0;n<3;n++) house(side*(21.1+n*4.05),lane+edge*(2.68+n*.18),
+        3.68+n*.15,4.2+n*.57,n===1,edge>0?Math.PI:0,n+(edge>0?3:6))
     }
     if (side > 0) continue
     house(side*32.7,lane+.7,6.4,5,true,-side*Math.PI/2,5)

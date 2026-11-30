@@ -21,6 +21,18 @@ export function buildMonastery(scene: THREE.Scene, targets: THREE.Mesh[], obstac
   function box(material: keyof Materials, x: number, y: number, across: number, length: number, height: number, width: number, wall = false) {
     const mesh = piece(block, material, x, y, across)
     mesh.scale.set(length, height, width)
+    if (material === 'brick' || material === 'roof' || material === 'oak') {
+      mesh.geometry = block.clone()
+      const uv = mesh.geometry.getAttribute('uv')
+      const tex = (materials[material] as THREE.MeshStandardMaterial).map
+      const tile = material === 'oak' ? 1.65 : 2.4
+      for (let i=0;i<uv.count;i++) {
+        const face = Math.floor(i/4)
+        const spanX = face<2 ? width : length
+        const spanY = face===2 || face===3 ? width : height
+        uv.setXY(i, uv.getX(i)*spanX/(tile*(tex?.repeat.x ?? 1)), uv.getY(i)*spanY/(tile*(tex?.repeat.y ?? 1)))
+      }
+    }
     if (wall) {
       obstacles.push(new THREE.Box3().setFromObject(mesh))
       targets.push(mesh)
@@ -35,6 +47,16 @@ export function buildMonastery(scene: THREE.Scene, targets: THREE.Mesh[], obstac
       slab.geometry = block.clone()
       const uv = slab.geometry.getAttribute('uv')
       for (let i = 8; i < 12; i++) uv.setXY(i, uv.getX(i) * length / 2.4, uv.getY(i) * width / 2.4)
+    }
+    if (material === 'cobble') {
+      slab.geometry = block.clone()
+      const vertices = slab.geometry.getAttribute('position')
+      const uv = slab.geometry.getAttribute('uv')
+      for (let i = 8; i < 12; i++) {
+        const worldX = x + vertices.getX(i) * length
+        const worldZ = z + across + vertices.getZ(i) * width
+        uv.setXY(i, (worldX + 21.5) / 43, (31.5 - worldZ) / 51)
+      }
     }
     surfaces.push({ x, z: z + across, width: length, depth: width, height })
   }
